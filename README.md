@@ -1,23 +1,19 @@
 # Atlas
 
-A one-page, terminal-style overview of the [flame-finders](https://github.com/janancy/flame-finders) project (NASA Space Apps 2026).
+A personal hub for everything made with Claude: a mind map of chats, docs, pages, designs and repos, plus a chat panel for talking to Claude about any of it.
 
-It shows seven panels:
+## Panels
 
-1. **PSI graph**: the 26 NASA PSI investigations grouped by flight platform, sized by archive file count
-2. **Files**: how the repo's files fit together
-3. **Experimental tables**: the 25 CSV tables, sortable by rows or size
-4. **app.py**: the Streamlit app and its five tabs
-5. **PSI archive**: 41,882 archive files split by investigation
-6. **Commits**: the project's commit history by author
-7. **Stack**: how data flows from NASA PSI to S3, Lambda and Streamlit
+1. **Mind map**: everything grouped by area (School, Projects, Claude Code, …). Click a node to open it; click an area to focus on it.
+2. **Talk to Claude**: a chat that knows what's on the map. It can search the map and pin new notes to it. Has a mic button for talking instead of typing.
+3. **Selected**: details and a link for whatever you clicked.
+4. **Recent**: everything, newest first, with a button to pull in your latest Claude Code chats.
+5. **Files**: counts by kind, and filters by area.
 
-## View it
+## Where it runs
 
-Open `index.html` in a browser. No build step. It loads fonts from Google Fonts and needs no other network access.
+`index.html` is the page source. Its live features (the saved map, the chat, the mic and syncing chats) only work when the page is opened as a Claude artifact on claude.ai. Opened as a plain file, it shows the layout with an empty map.
 
-To host it, turn on GitHub Pages for the `main` branch (Settings → Pages → Deploy from a branch → `main` / root).
+The map's items live in the artifact's database, not in this repo.
 
-## Data
-
-The numbers are a snapshot taken on 2026-11-26 from the flame-finders repo (`investigations.json`, `file_index.csv`, `tables_index.csv` and the git log). They do not update on their own.
+`flame-finders.html` is the earlier one-page dashboard for the flame-finders NASA Space Apps project.

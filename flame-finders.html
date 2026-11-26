@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atlas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: terminal mosaic of 7 panels — 8+4 / 6+6 / 4+4+4 on desktop, one column on phones. Dark-only by design. */
+:root{
+  --bg:#06070a; --panel:#0c0e13; --panel2:#11141b; --line:#1d222d; --line2:#2a3140;
+  --fg:#d4dae6; --muted:#6c7588; --dim:#3a4252;
+  --pink:#ff4f9a; --blue:#4c9dff; --orange:#ff8a3d; --green:#3ddc97; --violet:#a58bff; --yellow:#ffd166; --teal:#2fd4c0; --red:#ff5d5d;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --disp:"Space Grotesk",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 28px}
+.top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;max-width:1400px;margin:0 auto 14px}
+.top h1{font-family:var(--disp);font-size:22px;margin:0;letter-spacing:.01em;color:var(--fg)}
+.top h1 b{color:var(--orange)}
+.top .meta{color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.top .meta span b{color:var(--fg);font-weight:500}
+.grid{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;
+  border:1px solid var(--line);padding:6px;background:#090a0e}
+.p{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
+.p.s8{grid-column:span 8}.p.s6{grid-column:span 6}.p.s4{grid-column:span 4}
+@media (max-width:900px){.p.s8,.p.s6,.p.s4{grid-column:span 12}}
+.ph{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;min-width:0}
+.ph .n{font-size:10px;padding:1px 5px;border-radius:3px;color:#06070a;font-weight:700}
+.ph .t{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px}
+.ph .sub{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ph .r{margin-left:auto;display:flex;gap:10px;color:var(--muted);flex-shrink:0}
+.ph .r .ok{color:var(--green)} .ph .r .st{color:var(--yellow)}
+.pb{padding:10px;flex:1;min-width:0;position:relative}
+.c-pink{background:var(--pink)}.c-blue{background:var(--blue)}.c-orange{background:var(--orange)}.c-green{background:var(--green)}.c-violet{background:var(--violet)}.c-yellow{background:var(--yellow)}.c-teal{background:var(--teal)}
+.p.hl{border-color:var(--violet);box-shadow:0 0 0 1px rgba(165,139,255,.25) inset}
+
+/* 01 graph */
+#graphWrap{position:relative;height:420px;padding:0}
+#graph{width:100%;height:100%;display:block}
+.legend{position:absolute;left:10px;top:10px;background:rgba(12,14,19,.85);border:1px solid var(--line);padding:8px 10px;display:grid;gap:4px;min-width:190px}
+.legend div{display:flex;gap:8px;align-items:center}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend span{margin-left:auto;color:var(--orange);font-variant-numeric:tabular-nums}
+.legend small{color:var(--muted);margin-top:4px}
+.gfoot{position:absolute;right:10px;bottom:8px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gfoot2{position:absolute;left:10px;bottom:8px;color:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:#0b0d12;border:1px solid var(--line2);padding:6px 8px;color:var(--fg);display:none;max-width:240px;z-index:2;line-height:1.5}
+.tip b{color:var(--orange)}
+
+/* 02 tree */
+.tree svg{width:100%;height:auto;display:block}
+.codebox{border:1px solid var(--line);background:var(--panel2);margin-top:8px}
+.codebox .hd{display:flex;justify-content:space-between;padding:5px 8px;border-bottom:1px solid var(--line);color:var(--muted)}
+.codebox pre{margin:0;padding:8px;line-height:1.55;overflow-x:auto;color:var(--fg);font-family:var(--mono);font-size:11px}
+.k{color:var(--violet)}.s{color:var(--green)}.cm{color:var(--muted)}.h{color:var(--orange);font-weight:700}
+
+/* 03 tables */
+.bars{display:grid;grid-template-columns:minmax(0,1fr) 54px 64px;gap:3px 10px;align-items:center;max-height:300px;overflow:auto;padding-right:4px}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .nm em{color:var(--muted);font-style:normal}
+.bar{height:7px;background:var(--line);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--teal)}
+.bars .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.ctl{display:flex;gap:6px;margin-bottom:8px;align-items:center}
+.ctl span{color:var(--muted);margin-right:auto}
+button{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line2);padding:3px 8px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--teal);color:var(--teal)}
+button:focus-visible{outline:2px solid var(--yellow);outline-offset:1px}
+
+/* 04 app */
+.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}
+@media (max-width:560px){.app{grid-template-columns:1fr}}
+.code{background:var(--panel2);border:1px solid var(--line);overflow-x:auto}
+.code ol{margin:0;padding:8px 8px 8px 0;list-style:none;counter-reset:ln}
+.code li{counter-increment:ln;white-space:pre;line-height:1.6;font-size:11px}
+.code li::before{content:counter(ln);display:inline-block;width:30px;text-align:right;margin-right:10px;color:var(--dim)}
+.code li.on{background:rgba(165,139,255,.12)}
+.code li.on::before{color:var(--violet)}
+.term{border-top:1px solid var(--line);padding:6px 8px;color:var(--muted);line-height:1.6}
+.term b{color:var(--green);font-weight:500}
+.pipe{border:1px solid var(--line);background:var(--panel2);padding:8px;display:flex;flex-direction:column;gap:6px}
+.pipe .hd{display:flex;justify-content:space-between;color:var(--muted)}
+.pipe label{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--fg)}
+.pipe label .box{width:12px;height:12px;border:1px solid var(--line2);display:inline-grid;place-items:center;font-size:9px;color:#06070a}
+.pipe label.done .box{background:var(--violet);border-color:var(--violet)}
+.pipe label small{margin-left:auto;color:var(--muted)}
+.prog{border:1px solid var(--violet);padding:6px;margin-top:auto}
+.prog div{color:var(--violet);margin-bottom:5px}
+.prog .tr{height:6px;background:var(--line)} .prog .tr i{display:block;height:100%;background:var(--violet);width:100%}
+
+/* 05 donut */
+.donut{display:grid;place-items:center;position:relative}
+.donut svg{width:100%;max-width:230px;height:auto}
+.donut .cn{position:absolute;text-align:center}
+.donut .cn b{font-family:var(--disp);font-size:30px;display:block;color:var(--fg)}
+.donut .cn span{color:var(--muted)}
+.idx{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;color:var(--muted);line-height:1.6;min-height:52px}
+.idx b{color:var(--yellow);font-weight:500}
+.idx code{color:var(--fg)}
+
+/* 06 commits */
+.sq{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.sq button{width:24px;height:24px;padding:0;font-size:10px;color:#06070a;border:0;font-weight:700}
+.sq button[aria-pressed="true"]{outline:2px solid var(--fg);outline-offset:1px;color:#06070a}
+.cmsg{background:var(--panel2);border:1px solid var(--line);padding:8px;line-height:1.6;min-height:92px}
+.cmsg .who{color:var(--muted)}
+.cmsg .msg{color:var(--fg);font-size:13px}
+.authors{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;color:var(--muted)}
+.authors i{width:8px;height:8px;display:inline-block;margin-right:5px}
+
+/* 07 stack */
+.flow{display:grid;gap:6px}
+.node{border:1px solid var(--line2);background:var(--panel2);padding:7px 9px;display:flex;justify-content:space-between;gap:8px}
+.node b{font-weight:500}
+.node span{color:var(--muted);text-align:right}
+.arrow{color:var(--dim);padding-left:14px;line-height:1}
+.req{margin-top:10px;display:flex;flex-wrap:wrap;gap:5px}
+.req span{border:1px solid var(--line2);padding:2px 6px;color:var(--muted)}
+.req span b{color:var(--teal);font-weight:500}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1><b>ATLAS</b></h1>
+  <div class="meta">
+    <span>repo <b>janancy/flame-finders</b></span>
+    <span>NASA Space Apps <b>2026</b></span>
+    <span>commits <b>23</b></span>
+    <span>files <b>65</b></span>
+    <span>investigations <b>26</b></span>
+  </div>
+</header>
+
+<main class="grid">
+
+  <!-- 01 -->
+  <section class="p s8">
+    <div class="ph"><span class="n c-pink">01</span><span class="t">PSI-Graph</span><span class="sub">· 26 NASA investigations, by flight platform</span>
+      <span class="r"><span>★ 41,882</span><span class="ok">READY</span></span></div>
+    <div class="pb" id="graphWrap">
+      <canvas id="graph" aria-label="Network graph of 26 PSI investigations grouped by flight platform"></canvas>
+      <div class="legend" id="legend"></div>
+      <div class="gfoot" id="gfoot"></div>
+      <div class="gfoot2">hover a node · drag to nudge</div>
+      <div class="tip" id="tip"></div>
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section class="p s4">
+    <div class="ph"><span class="n c-orange">02</span><span class="t">Files</span><span class="sub">· repo layout</span>
+      <span class="r"><span>★ 65</span><span class="ok">READY</span></span></div>
+    <div class="pb tree">
+      <svg id="tree" viewBox="0 0 360 230" role="img" aria-label="Repository file layout"></svg>
+      <div class="codebox">
+        <div class="hd"><span>README.md</span><span>271 B</span></div>
+<pre><span class="cm">---</span>
+<span class="h"># Flame in Freefall</span>
+The Flame Finders | 2026 NASA Space Apps
+An SI-powered dashboard that helps users
+find, compare, and understand NASA
+microgravity combustion research for
+spacecraft fire safety.</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section class="p s6">
+    <div class="ph"><span class="n c-teal">03</span><span class="t">Experimental tables</span><span class="sub">· 25 CSVs from S3</span>
+      <span class="r"><span>★ 2,954 rows</span><span class="ok">READY</span></span></div>
+    <div class="pb">
+      <div class="ctl"><span>tables/</span>
+        <button id="sRows" aria-pressed="true">sort: rows</button>
+        <button id="sSize" aria-pressed="false">sort: size</button>
+      </div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section class="p s6 hl">
+    <div class="ph"><span class="n c-violet">04</span><span class="t">app.py</span><span class="sub">· Streamlit, data to dashboard</span>
+      <span class="r"><span>★ 358 lines</span><span class="ok">READY</span></span></div>
+    <div class="pb app">
+      <div class="code">
+        <ol>
+          <li><span class="cm">st.set_page_config(</span>page_title=<span class="s">"FLAME"</span>, layout=<span class="s">"wide"</span>)</li>
+          <li> </li>
+          <li><span class="k">def</span> call_api(params):</li>
+          <li>    r = requests.get(LAMBDA_URL, params=params,</li>
+          <li>        headers=API_HEADERS, timeout=<span class="h">30</span>)</li>
+          <li>    <span class="k">return</span> r.json()</li>
+          <li> </li>
+          <li><span class="cm">@st.cache_data(ttl=600)</span></li>
+          <li class="on"><span class="k">def</span> load_tables():</li>
+          <li class="on">    <span class="s">"""Ask the Lambda function for every table"""</span></li>
+          <li>    files = call_api({<span class="s">"action"</span>: <span class="s">"list"</span>})[<span class="s">"files"</span>]</li>
+          <li> </li>
+          <li>tab_over, tab_explore, tab_compare,</li>
+          <li>    tab_chart, tab_predict = st.tabs(...)</li>
+        </ol>
+        <div class="term">$ streamlit run app.py<br><b>✓</b> 25 tables loaded · 5 tabs</div>
+      </div>
+      <div class="pipe">
+        <div class="hd"><span>tabs</span><span>5/5</span></div>
+        <div id="tabs"></div>
+        <div class="prog"><div>voice chat · voice search on</div><div class="tr"><i></i></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section class="p s4">
+    <div class="ph"><span class="n c-yellow">05</span><span class="t">PSI archive</span><span class="sub">· file_index.csv</span>
+      <span class="r"><span>★ 13.1 TB</span><span class="st" id="idxPct">INDEXING</span></span></div>
+    <div class="pb">
+      <div class="donut">
+        <svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Files per investigation"></svg>
+        <div class="cn"><b>41,882</b><span>files · 26 studies</span></div>
+      </div>
+      <div class="idx" id="idx"></div>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section class="p s4">
+    <div class="ph"><span class="n c-blue">06</span><span class="t">Commits</span><span class="sub">· Nov 14–15, 2026</span>
+      <span class="r"><span>★ 23</span><span class="ok">READY</span></span></div>
+    <div class="pb">
+      <div class="sq" id="sq" role="group" aria-label="Commits, oldest first"></div>
+      <div class="cmsg" id="cmsg"></div>
+      <div class="authors" id="authors"></div>
+    </div>
+  </section>
+
+  <!-- 07 -->
+  <section class="p s4">
+    <div class="ph"><span class="n c-green">07</span><span class="t">Stack</span><span class="sub">· how data reaches you</span>
+      <span class="r"><span>★ 5 deps</span><span class="ok">READY</span></span></div>
+    <div class="pb">
+      <div class="flow">
+        <div class="node"><b>NASA PSI</b><span>26 investigations</span></div>
+        <div class="arrow">↓</div>
+        <div class="node"><b>AWS S3</b><span>experimental tables</span></div>
+        <div class="arrow">↓</div>
+        <div class="node"><b>AWS Lambda</b><span>action=list · table</span></div>
+        <div class="arrow">↓</div>
+        <div class="node" style="border-color:var(--green)"><b>Streamlit · FLAME</b><span>cached 10 min</span></div>
+      </div>
+      <div class="req">
+        <span><b>streamlit</b>&gt;=1.40</span><span><b>pandas</b></span><span><b>plotly</b></span><span><b>requests</b></span><span><b>streamlit-mic-recorder</b></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const INV=[["PSI-117","PSI-117","Ground","Droplet",16],["PSI-159","ACME CFI-G","ISS","Flames of Gaseous Fuels",3145],["PSI-10","ACME/Flame Design","ISS","Flames of Gaseous Fuels",3316],["PSI-62","PSI-62","Ground","Spacecraft Fire Safety",1],["PSI-60","PSI-60","Ground","Gaseous",1],["PSI-181","PSI-181","ISS","Solder Joints",340],["PSI-142","PSI-142","Ground","Spacecraft Fire Safety",3],["PSI-108","STDCE-1","Space Shuttle","Other",56],["PSI-101","SAME-R","ISS","Spacecraft Fire Safety",344],["PSI-115","PSI-115","Ground","Smoke Aerosol",47],["PSI-98","SAFFIRE-I","ISS","Spacecraft Fire Safety",76],["PSI-39","CFI","ISS","Droplets",2696],["PSI-102","SAME","ISS","Spacecraft Fire Safety",101],["PSI-106","SLICE","ISS","Other",0],["PSI-99","SAFFIRE-II","Cygnus","Surface Combustion",217],["PSI-107","SPICE","ISS","Fire Safety",188],["PSI-100","SAFFIRE-III","ISS","Spacecraft Fire Safety",87],["PSI-21","ACME CLD Flame","ISS","Flames of Gaseous Fuels",4794],["PSI-25","BASS-II","ISS","Spacecraft Fire Safety",695],["PSI-20","ACME BRE","ISS","Flames of Gaseous Fuels",2351],["PSI-68","FLEX-2","ISS","Spacecraft Fire Safety",10156],["PSI-22","ACME E-FIELD","ISS","Laminar Flames",2305],["PSI-23","ACME s-Flame","ISS","Flames of Gaseous Fuels",4149],["PSI-69","FLEX","ISS","Spacecraft Fire Safety",6555],["PSI-26","BASS","ISS","Spacecraft Fire Safety",210],["PSI-47","DAFT / DAFT-2","ISS","Spacecraft Fire Safety",33]];
+const TABLES=[["PSI-10","Flame Design · Inverse",17314,120],["PSI-10","Flame Design · Normal",26933,207],["PSI-100","SAFFIRE-3",239,2],["PSI-101","SAME-R",5674,109],["PSI-102","SAME",331,8],["PSI-106","Slice",734,12],["PSI-107","Spice",31205,469],["PSI-108","STDCE-1 (1)",6601,38],["PSI-108","STDCE-1",7111,38],["PSI-142","Data Summary Table",727,8],["PSI-159","CFI-G · Inverse Flames",39422,1015],["PSI-159","CFI-G · Normal Flames",22166,179],["PSI-181","Experimental Table",688,8],["PSI-20","ACME BRE",1113,18],["PSI-21","CLD Flame",2454,32],["PSI-22","ACME E-FIELD Flames",2475,32],["PSI-23","ACME s-Flame",2456,18],["PSI-25","BASS-II",16590,129],["PSI-26","BASS",4726,122],["PSI-39","CFI",7792,87],["PSI-47","DAFT",518,2],["PSI-68","Flex2",1029,8],["PSI-69","FLEX",24776,274],["PSI-98","SAFFIRE-1",469,4],["PSI-99","SAFFIRE-2",1973,15]];
+const COMMITS=[["dcdf273","Nov 14","janancy","Initial commit"],["5577b42","Nov 14","janancy","Update requirements.txt to include streamlit, pandas, and plotly"],["122216e","Nov 14","janancy","Add initial Streamlit app with title and message"],["9a0bbe6","Nov 14","janancy","Add initial investigations CSV file with headers"],["3a29367","Nov 14","janancy","Add project notes documentation"],["c868d0b","Nov 14","janancy","Add .env and secrets.toml to .gitignore"],["5a6893f","Nov 14","janancy","Revise README title and add project details"],["497c1dd","Nov 14","janancy","Add initial project notes document"],["310d213","Nov 14","janancy","Add Streamlit, Pandas, and Plotly to requirements"],["68e418c","Nov 14","janancy","Implement data loading and filtering for dashboard"],["6a49e7c","Nov 14","janancy","Update app.py"],["11ad186","Nov 14","ballesterosjoshua05-crypto","Update README.md"],["fb642bd","Nov 14","ballesterosjoshua05-crypto","Update investigations.csv"],["1f97e6b","Nov 14","ballesterosjoshua05-crypto","Add files via upload"],["bd33e69","Nov 14","janancy","Refactor app.py to load and display investigation data"],["10ef54f","Nov 14","janancy","Update print statement from 'Hello' to 'Goodbye'"],["f5237ff","Nov 14","janancy","Add requests library to requirements"],["ca29191","Nov 14","janancy","Integrate AWS Lambda API for loading data tables"],["207838a","Nov 14","janancy","Added Dev Container Folder"],["9d5abb9","Nov 14","janancy","Create .streamlit"],["7194ee0","Nov 15","Claude","Add voice search to the Explore tab"],["081bfa4","Nov 15","ballesterosjoshua05-crypto","Merge pull request #1 from janancy/add-voice-search"],["9975568","Nov 15","janancy","Add voice chat, Predict tab, FLAME title"]];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const PAL=["--pink","--blue","--orange","--green","--violet","--yellow","--teal","--red"].map(css);
+const fmt=n=>n.toLocaleString("en-US");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- 01 graph ---------- */
+(function(){
+  const GROUP=s=>/fire safety|smoke|fire/i.test(s)?"Fire safety":/gas|flame|laminar/i.test(s)?"Gaseous flames":/droplet/i.test(s)?"Droplets":"Other";
+  const GROUPS={"Fire safety":PAL[0],"Gaseous flames":PAL[1],"Droplets":PAL[2],"Other":PAL[6]};
+  const plats=["ISS","Ground","Space Shuttle","Cygnus"];
+  const cv=document.getElementById("graph"),wrap=document.getElementById("graphWrap"),ctx=cv.getContext("2d"),tip=document.getElementById("tip");
+  let W,H,nodes=[],links=[],parts=[],drag=null,hover=null;
+  // legend
+  const cnt={};INV.forEach(i=>{const g=GROUP(i[3]);cnt[g]=(cnt[g]||0)+1});
+  document.getElementById("legend").innerHTML=Object.entries(GROUPS).map(([g,c])=>`<div><i style="background:${c}"></i>${g}<span>${cnt[g]||0}</span></div>`).join("")+`<small>size = files in archive</small>`;
+  function build(){
+    const r=wrap.getBoundingClientRect();W=r.width;H=r.height;
+    const dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    const cx=W*0.56,cy=H*0.5,R=Math.min(W,H);
+    const hubPos={"ISS":[cx-R*0.14,cy-R*0.02],"Ground":[cx+R*0.42,cy-R*0.3],"Space Shuttle":[cx+R*0.45,cy+R*0.3],"Cygnus":[cx-R*0.38,cy+R*0.36]};
+    nodes=[{id:"flame-finders",x:cx+R*0.34,y:cy+R*0.02,r:11,col:PAL[3],root:true}];
+    plats.forEach(p=>{const [x,y]=hubPos[p];nodes.push({id:p,x,y,r:7,col:"#c9d1e0",hub:true})});
+    plats.forEach(p=>links.push([0,nodes.findIndex(n=>n.id===p)]));
+    links=plats.map(p=>[0,nodes.findIndex(n=>n.id===p)]);
+    parts=[];
+    const byP={};INV.forEach(i=>(byP[i[2]]=byP[i[2]]||[]).push(i));
+    for(const p of plats){
+      const hi=nodes.findIndex(n=>n.id===p),h=nodes[hi],list=byP[p]||[];
+      list.forEach((i,k)=>{
+        const a=k/list.length*Math.PI*2+(p==="ISS"?0.3:1.2),d=(p==="ISS"?R*0.27:R*0.1)*(0.75+0.35*((k*37)%10)/10);
+        const col=GROUPS[GROUP(i[3])];
+        const n={id:i[1],acc:i[0],sub:i[3],plat:p,files:i[4],x:h.x+Math.cos(a)*d,y:h.y+Math.sin(a)*d,r:2.5+Math.sqrt(i[4])/9,col};
+        nodes.push(n);links.push([hi,nodes.length-1]);
+        const np=Math.min(90,Math.round(Math.sqrt(i[4])*1.4));
+        for(let j=0;j<np;j++){const t=Math.random()*Math.PI*2,s=(n.r+4)+Math.abs(gauss())*(8+n.r*1.3);
+          parts.push({n,ox:Math.cos(t)*s,oy:Math.sin(t)*s,ph:Math.random()*6.28,sz:Math.random()*1.4+0.5,col})}
+      });
+    }
+    document.getElementById("gfoot").textContent=`nodes ${nodes.length} · links ${links.length} · signals ${fmt(parts.length)}`;
+  }
+  function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)}
+  function draw(t){
+    ctx.clearRect(0,0,W,H);
+    // grid dots
+    ctx.fillStyle="#141822";for(let x=12;x<W;x+=24)for(let y=12;y<H;y+=24)ctx.fillRect(x,y,1,1);
+    ctx.lineWidth=1;
+    for(const [a,b] of links){const A=nodes[a],B=nodes[b];ctx.strokeStyle=(hover&&(hover===A||hover===B))?"rgba(255,255,255,.55)":"rgba(160,170,190,.16)";ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke()}
+    for(const p of parts){const w=reduce?0:Math.sin(t/900+p.ph)*2;ctx.globalAlpha=hover&&hover!==p.n?0.18:0.7;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.n.x+p.ox+w,p.n.y+p.oy+w*0.6,p.sz,0,7);ctx.fill()}
+    ctx.globalAlpha=1;
+    for(const n of nodes){
+      ctx.fillStyle=n.col;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
+      if(n.root||n.hub||n===hover||n.files>2000){
+        ctx.font="10px "+css("--mono");const label=n.root?"flame-finders":n.hub?n.id+"/":n.id;
+        const tw=ctx.measureText(label).width+10,lx=n.x+n.r+5,ly=n.y-8;
+        ctx.fillStyle="rgba(10,12,16,.9)";ctx.strokeStyle=n.root?n.col:"rgba(200,210,225,.5)";
+        roundRect(lx,ly,tw,16,8);ctx.fill();ctx.stroke();ctx.fillStyle=n.root?n.col:"#d4dae6";ctx.fillText(label,lx+5,ly+11.5);
+      }
+      if(n.root){ctx.fillStyle="#06070a";ctx.font="bold 10px "+css("--mono");ctx.fillText("F",n.x-3,n.y+3.5)}
+    }
+    if(!reduce)requestAnimationFrame(draw);
+  }
+  function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+  function pick(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<Math.max(n.r+6,10)&&d<bd){bd=d;best=n}}return {n:best,x,y}}
+  cv.addEventListener("pointermove",e=>{
+    const {n,x,y}=pick(e);
+    if(drag){drag.x=x;drag.y=y;if(reduce)draw(0);return}
+    hover=n;cv.style.cursor=n?"grab":"default";
+    if(n&&!n.root&&!n.hub){tip.style.display="block";tip.innerHTML=`<b>${n.id}</b> · ${n.acc}<br>${n.sub}<br>platform: ${n.plat}<br>${fmt(n.files)} files`;
+      tip.style.left=Math.min(x+12,W-250)+"px";tip.style.top=Math.min(y+12,H-90)+"px"}else tip.style.display="none";
+    if(reduce)draw(0);
+  });
+  cv.addEventListener("pointerdown",e=>{const {n}=pick(e);if(n){drag=n;cv.setPointerCapture(e.pointerId)}});
+  cv.addEventListener("pointerup",()=>drag=null);
+  cv.addEventListener("pointerleave",()=>{hover=null;tip.style.display="none";if(reduce)draw(0)});
+  build();requestAnimationFrame(draw);
+  let to;addEventListener("resize",()=>{clearTimeout(to);to=setTimeout(()=>{build();if(reduce)draw(0)},150)});
+})();
+
+/* ---------- 02 tree ---------- */
+(function(){
+  const s=document.getElementById("tree");
+  const box=(x,y,w,label,meta,col,big)=>`<g><rect x="${x}" y="${y}" width="${w}" height="${big?34:28}" fill="#11141b" stroke="${col}" /><rect x="${x}" y="${y}" width="3" height="${big?34:28}" fill="${col}"/><text x="${x+9}" y="${y+12}" fill="#d4dae6" font-size="10" font-family="JetBrains Mono, monospace">${label}</text><text x="${x+9}" y="${y+23}" fill="#6c7588" font-size="8.5" font-family="JetBrains Mono, monospace">${meta}</text></g>`;
+  const line=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} C ${(x1+x2)/2} ${y1}, ${(x1+x2)/2} ${y2}, ${x2} ${y2}" stroke="#2a3140" fill="none"/>`;
+  s.innerHTML=
+    line(84,34,190,22)+line(84,34,190,64)+line(190,64,250,104)+line(84,34,30,92)+line(30,120,60,150)+line(84,34,200,150)+line(84,34,140,196)+
+    box(12,18,120,"app.py","358 lines · 13.7 KB",PAL[4],1)+
+    box(190,8,150,"PSI-*.json","26 files · 21.0 MB",PAL[0])+
+    box(190,50,150,"file_index.csv","41,882 rows · 5.0 MB",PAL[5])+
+    box(222,92,126,"tables_index.csv","25 rows · 2 KB",PAL[6])+
+    box(8,92,100,"data/","investigations.csv",PAL[2])+
+    box(14,140,110,"*_Experimental","25 CSVs · 220 KB",PAL[6])+
+    box(160,140,130,"investigations.json","26 records · 275 KB",PAL[1])+
+    box(100,186,150,"requirements.txt","5 deps · .devcontainer",PAL[3]);
+})();
+
+/* ---------- 03 bars ---------- */
+(function(){
+  const el=document.getElementById("bars"),bR=document.getElementById("sRows"),bS=document.getElementById("sSize");
+  function render(by){
+    const k=by==="rows"?3:2,rows=[...TABLES].sort((a,b)=>b[k]-a[k]),max=rows[0][k];
+    el.innerHTML=rows.map(r=>`<div class="nm">${r[1]} <em>${r[0]}</em></div><div class="bar"><i style="width:${Math.max(1.5,r[k]/max*100)}%"></i></div><div class="v">${k===3?fmt(r[3]):(r[2]/1024).toFixed(1)+" KB"}</div>`).join("");
+    bR.setAttribute("aria-pressed",by==="rows");bS.setAttribute("aria-pressed",by!=="rows");
+  }
+  bR.onclick=()=>render("rows");bS.onclick=()=>render("size");render("rows");
+})();
+
+/* ---------- 04 tabs ---------- */
+document.getElementById("tabs").innerHTML=[["Overview","rows & columns"],["Explore","+ voice search"],["Compare","side by side"],["Chart","plotly"],["Predict","new"]]
+  .map(([t,s])=>`<label class="done"><span class="box">✓</span>${t}<small>${s}</small></label>`).join("");
+
+/* ---------- 05 donut ---------- */
+(function(){
+  const s=document.getElementById("donut"),tot=INV.reduce((a,i)=>a+i[4],0),sorted=[...INV].sort((a,b)=>b[4]-a[4]);
+  let a0=-Math.PI/2,out="";const R=96,r=74,cx=110,cy=110;
+  out+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="#1d222d" stroke-width="${R-r}"/>`;
+  sorted.forEach((i,k)=>{const f=i[4]/tot;if(f<=0)return;const a1=a0+f*Math.PI*2,gap=f>0.01?0.012:0;
+    const p=(a,rr)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr],large=(a1-a0)>Math.PI?1:0;
+    const [x1,y1]=p(a0+gap,R),[x2,y2]=p(a1-gap,R),[x3,y3]=p(a1-gap,r),[x4,y4]=p(a0+gap,r);
+    out+=`<path d="M${x1} ${y1} A${R} ${R} 0 ${large} 1 ${x2} ${y2} L${x3} ${y3} A${r} ${r} 0 ${large} 0 ${x4} ${y4}Z" fill="${PAL[k%PAL.length]}"><title>${i[1]} (${i[0]}): ${fmt(i[4])} files</title></path>`;a0=a1});
+  for(let k=0;k<60;k++){const a=k/60*Math.PI*2;out+=`<line x1="${cx+Math.cos(a)*(R+4)}" y1="${cy+Math.sin(a)*(R+4)}" x2="${cx+Math.cos(a)*(R+(k%5?6:9))}" y2="${cy+Math.sin(a)*(R+(k%5?6:9))}" stroke="#3a4252"/>`}
+  s.innerHTML=out;
+  const idx=document.getElementById("idx"),pct=document.getElementById("idxPct");let k=0;
+  function tick(){const i=sorted[k%sorted.length],n=k%sorted.length+1;
+    idx.innerHTML=`indexing <b>${i[1]}</b> · ${n}/26<br><code>psi-data/${i[0]}/</code> · ${fmt(i[4])} files`;
+    pct.textContent=n===26?"READY":`INDEXING ${Math.round(n/26*100)}%`;pct.className=n===26?"ok":"st";k++}
+  tick();if(!reduce)setInterval(tick,1600);else{k=25;tick()}
+})();
+
+/* ---------- 06 commits ---------- */
+(function(){
+  const AC={"janancy":PAL[1],"ballesterosjoshua05-crypto":PAL[2],"Claude":PAL[4]};
+  const sq=document.getElementById("sq"),msg=document.getElementById("cmsg");
+  function show(i){const c=COMMITS[i];msg.innerHTML=`<div class="who">${c[0]} · ${c[1]} · ${c[2]}</div><div class="msg">${c[3]}</div><div class="who">commit ${i+1} of 23</div>`;
+    [...sq.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i))}
+  sq.innerHTML=COMMITS.map((c,i)=>`<button style="background:${AC[c[2]]}" aria-label="Commit ${i+1}: ${c[3].replace(/"/g,"")}">${i+1}</button>`).join("");
+  [...sq.children].forEach((b,i)=>{b.onclick=()=>show(i);b.onmouseenter=()=>show(i)});
+  show(22);
+  const n={};COMMITS.forEach(c=>n[c[2]]=(n[c[2]]||0)+1);
+  document.getElementById("authors").innerHTML=Object.entries(n).map(([a,v])=>`<span><i style="background:${AC[a]}"></i>${a} ${v}</span>`).join("");
+})();
+</script>
+</body>
+</html>

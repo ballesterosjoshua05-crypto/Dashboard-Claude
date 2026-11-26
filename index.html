@@ -1,413 +1,439 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Atlas</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-/* Layout: terminal mosaic of 7 panels — 8+4 / 6+6 / 4+4+4 on desktop, one column on phones. Dark-only by design. */
+/* Layout: terminal mosaic. Row 1 = mind map (8) + chat (4). Row 2 = selected / recent / files (4 each). One column on phones. Dark-only by design. */
 :root{
   --bg:#06070a; --panel:#0c0e13; --panel2:#11141b; --line:#1d222d; --line2:#2a3140;
-  --fg:#d4dae6; --muted:#6c7588; --dim:#3a4252;
-  --pink:#ff4f9a; --blue:#4c9dff; --orange:#ff8a3d; --green:#3ddc97; --violet:#a58bff; --yellow:#ffd166; --teal:#2fd4c0; --red:#ff5d5d;
+  --fg:#d4dae6; --muted:#7a8397; --dim:#3a4252;
+  --pink:#ff4f9a; --blue:#4c9dff; --orange:#ff8a3d; --green:#3ddc97; --violet:#a58bff; --yellow:#ffd166; --teal:#2fd4c0; --red:#ff6b6b;
   --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   --disp:"Space Grotesk",system-ui,sans-serif;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{margin:0}
 body{background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:12px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 28px}
+a{color:var(--teal)}
+button,input,select,textarea{font:inherit;color:var(--fg)}
+button{background:var(--panel2);border:1px solid var(--line2);padding:4px 9px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--yellow);outline-offset:1px}
 .top{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;max-width:1400px;margin:0 auto 14px}
-.top h1{font-family:var(--disp);font-size:22px;margin:0;letter-spacing:.01em;color:var(--fg)}
+.top h1{font-family:var(--disp);font-size:24px;margin:0;letter-spacing:.04em}
 .top h1 b{color:var(--orange)}
 .top .meta{color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
-.top .meta span b{color:var(--fg);font-weight:500}
-.grid{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;
-  border:1px solid var(--line);padding:6px;background:#090a0e}
+.top .meta b{color:var(--fg);font-weight:500}
+.top .status{margin-left:auto;color:var(--muted)}
+.grid{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;border:1px solid var(--line);padding:6px;background:#090a0e}
 .p{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
-.p.s8{grid-column:span 8}.p.s6{grid-column:span 6}.p.s4{grid-column:span 4}
-@media (max-width:900px){.p.s8,.p.s6,.p.s4{grid-column:span 12}}
+.s8{grid-column:span 8}.s4{grid-column:span 4}
+@media (max-width:980px){.s8,.s4{grid-column:span 12}}
 .ph{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;min-width:0}
 .ph .n{font-size:10px;padding:1px 5px;border-radius:3px;color:#06070a;font-weight:700}
 .ph .t{font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:11px}
 .ph .sub{color:var(--muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
-.ph .r{margin-left:auto;display:flex;gap:10px;color:var(--muted);flex-shrink:0}
-.ph .r .ok{color:var(--green)} .ph .r .st{color:var(--yellow)}
+.ph .r{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--muted);flex-shrink:0}
+.ok{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}
 .pb{padding:10px;flex:1;min-width:0;position:relative}
 .c-pink{background:var(--pink)}.c-blue{background:var(--blue)}.c-orange{background:var(--orange)}.c-green{background:var(--green)}.c-violet{background:var(--violet)}.c-yellow{background:var(--yellow)}.c-teal{background:var(--teal)}
-.p.hl{border-color:var(--violet);box-shadow:0 0 0 1px rgba(165,139,255,.25) inset}
+.hl{border-color:var(--violet);box-shadow:0 0 0 1px rgba(165,139,255,.22) inset}
+.empty{color:var(--muted);line-height:1.6}
 
-/* 01 graph */
-#graphWrap{position:relative;height:420px;padding:0}
-#graph{width:100%;height:100%;display:block}
-.legend{position:absolute;left:10px;top:10px;background:rgba(12,14,19,.85);border:1px solid var(--line);padding:8px 10px;display:grid;gap:4px;min-width:190px}
+/* 01 map */
+#mapWrap{position:relative;height:500px;padding:0}
+@media (max-width:600px){#mapWrap{height:400px}}
+#map{width:100%;height:100%;display:block;touch-action:none}
+.legend{position:absolute;left:10px;top:10px;background:rgba(12,14,19,.88);border:1px solid var(--line);padding:8px 10px;display:grid;gap:4px;min-width:170px}
 .legend div{display:flex;gap:8px;align-items:center}
 .legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
 .legend span{margin-left:auto;color:var(--orange);font-variant-numeric:tabular-nums}
-.legend small{color:var(--muted);margin-top:4px}
-.gfoot{position:absolute;right:10px;bottom:8px;color:var(--muted);font-variant-numeric:tabular-nums}
-.gfoot2{position:absolute;left:10px;bottom:8px;color:var(--muted)}
-.tip{position:absolute;pointer-events:none;background:#0b0d12;border:1px solid var(--line2);padding:6px 8px;color:var(--fg);display:none;max-width:240px;z-index:2;line-height:1.5}
-.tip b{color:var(--orange)}
+@media (max-width:600px){.legend{display:none}}
+.mfoot{position:absolute;left:10px;right:10px;bottom:8px;display:flex;justify-content:space-between;color:var(--muted);pointer-events:none;gap:10px}
+.tip{position:absolute;pointer-events:none;background:#0b0d12;border:1px solid var(--line2);padding:6px 8px;display:none;max-width:260px;z-index:2;line-height:1.5}
+.tip b{color:var(--orange);font-weight:500}
 
-/* 02 tree */
-.tree svg{width:100%;height:auto;display:block}
-.codebox{border:1px solid var(--line);background:var(--panel2);margin-top:8px}
-.codebox .hd{display:flex;justify-content:space-between;padding:5px 8px;border-bottom:1px solid var(--line);color:var(--muted)}
-.codebox pre{margin:0;padding:8px;line-height:1.55;overflow-x:auto;color:var(--fg);font-family:var(--mono);font-size:11px}
-.k{color:var(--violet)}.s{color:var(--green)}.cm{color:var(--muted)}.h{color:var(--orange);font-weight:700}
+/* 02 chat */
+.chat{display:flex;flex-direction:column;gap:8px;height:100%;min-height:0}
+#chatPanel .pb{display:flex;flex-direction:column;min-height:0}
+#thread{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;min-height:240px;max-height:440px;padding-right:4px}
+.msg{padding:8px 10px;line-height:1.6;border:1px solid var(--line);max-width:95%;overflow-wrap:anywhere}
+.msg.u{align-self:flex-end;background:#151a24;border-color:var(--line2)}
+.msg.a{align-self:flex-start;background:var(--panel2)}
+.msg .who{font-size:10px;color:var(--muted);margin-bottom:3px;letter-spacing:.06em;text-transform:uppercase}
+.msg.a .who{color:var(--violet)}
+.msg code{background:#1a1f2a;padding:0 4px}
+.msg ul{margin:4px 0;padding-left:18px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button{color:var(--muted);font-size:11px}
+.composer{display:flex;gap:6px;align-items:flex-end}
+.composer textarea{flex:1;min-width:0;resize:none;background:var(--panel2);border:1px solid var(--line2);padding:7px 8px;height:58px;line-height:1.4}
+.composer .btns{display:flex;flex-direction:column;gap:4px}
+#mic[aria-pressed="true"]{border-color:var(--pink);color:var(--pink)}
+#send{border-color:var(--violet);color:var(--violet)}
+.note{color:var(--muted);font-size:11px;line-height:1.5;min-height:1em}
 
-/* 03 tables */
-.bars{display:grid;grid-template-columns:minmax(0,1fr) 54px 64px;gap:3px 10px;align-items:center;max-height:300px;overflow:auto;padding-right:4px}
-.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bars .nm em{color:var(--muted);font-style:normal}
-.bar{height:7px;background:var(--line);position:relative}
-.bar i{position:absolute;inset:0 auto 0 0;background:var(--teal)}
-.bars .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
-.ctl{display:flex;gap:6px;margin-bottom:8px;align-items:center}
-.ctl span{color:var(--muted);margin-right:auto}
-button{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line2);padding:3px 8px;cursor:pointer}
-button[aria-pressed="true"]{border-color:var(--teal);color:var(--teal)}
-button:focus-visible{outline:2px solid var(--yellow);outline-offset:1px}
+/* 03 selected */
+.sel h2{font-family:var(--disp);font-size:18px;margin:2px 0 6px;text-wrap:balance}
+.kv{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 10px;margin:8px 0;color:var(--muted)}
+.kv dd{margin:0;color:var(--fg);overflow-wrap:anywhere}
+.sum{line-height:1.6;margin:8px 0 10px}
+.actions{display:flex;gap:6px;flex-wrap:wrap}
+.actions a{border:1px solid var(--teal);padding:4px 9px;text-decoration:none}
+form.add{display:grid;gap:6px}
+form.add label{display:grid;gap:3px;color:var(--muted)}
+form.add input,form.add select,form.add textarea{background:var(--panel2);border:1px solid var(--line2);padding:5px 7px;width:100%}
 
-/* 04 app */
-.app{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px}
-@media (max-width:560px){.app{grid-template-columns:1fr}}
-.code{background:var(--panel2);border:1px solid var(--line);overflow-x:auto}
-.code ol{margin:0;padding:8px 8px 8px 0;list-style:none;counter-reset:ln}
-.code li{counter-increment:ln;white-space:pre;line-height:1.6;font-size:11px}
-.code li::before{content:counter(ln);display:inline-block;width:30px;text-align:right;margin-right:10px;color:var(--dim)}
-.code li.on{background:rgba(165,139,255,.12)}
-.code li.on::before{color:var(--violet)}
-.term{border-top:1px solid var(--line);padding:6px 8px;color:var(--muted);line-height:1.6}
-.term b{color:var(--green);font-weight:500}
-.pipe{border:1px solid var(--line);background:var(--panel2);padding:8px;display:flex;flex-direction:column;gap:6px}
-.pipe .hd{display:flex;justify-content:space-between;color:var(--muted)}
-.pipe label{display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--fg)}
-.pipe label .box{width:12px;height:12px;border:1px solid var(--line2);display:inline-grid;place-items:center;font-size:9px;color:#06070a}
-.pipe label.done .box{background:var(--violet);border-color:var(--violet)}
-.pipe label small{margin-left:auto;color:var(--muted)}
-.prog{border:1px solid var(--violet);padding:6px;margin-top:auto}
-.prog div{color:var(--violet);margin-bottom:5px}
-.prog .tr{height:6px;background:var(--line)} .prog .tr i{display:block;height:100%;background:var(--violet);width:100%}
+/* 04 recent */
+.rec{display:flex;flex-direction:column;max-height:330px;overflow-y:auto}
+.rec button{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:6px 2px}
+.rec button:hover{background:var(--panel2)}
+.rec i{width:8px;height:8px;border-radius:50%}
+.rec .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec small{color:var(--muted);font-variant-numeric:tabular-nums}
+.syncrow{display:flex;gap:8px;align-items:center;margin-bottom:8px;color:var(--muted)}
 
-/* 05 donut */
-.donut{display:grid;place-items:center;position:relative}
-.donut svg{width:100%;max-width:230px;height:auto}
-.donut .cn{position:absolute;text-align:center}
-.donut .cn b{font-family:var(--disp);font-size:30px;display:block;color:var(--fg)}
-.donut .cn span{color:var(--muted)}
-.idx{border-top:1px solid var(--line);margin-top:8px;padding-top:6px;color:var(--muted);line-height:1.6;min-height:52px}
-.idx b{color:var(--yellow);font-weight:500}
-.idx code{color:var(--fg)}
-
-/* 06 commits */
-.sq{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
-.sq button{width:24px;height:24px;padding:0;font-size:10px;color:#06070a;border:0;font-weight:700}
-.sq button[aria-pressed="true"]{outline:2px solid var(--fg);outline-offset:1px;color:#06070a}
-.cmsg{background:var(--panel2);border:1px solid var(--line);padding:8px;line-height:1.6;min-height:92px}
-.cmsg .who{color:var(--muted)}
-.cmsg .msg{color:var(--fg);font-size:13px}
-.authors{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;color:var(--muted)}
-.authors i{width:8px;height:8px;display:inline-block;margin-right:5px}
-
-/* 07 stack */
-.flow{display:grid;gap:6px}
-.node{border:1px solid var(--line2);background:var(--panel2);padding:7px 9px;display:flex;justify-content:space-between;gap:8px}
-.node b{font-weight:500}
-.node span{color:var(--muted);text-align:right}
-.arrow{color:var(--dim);padding-left:14px;line-height:1}
-.req{margin-top:10px;display:flex;flex-wrap:wrap;gap:5px}
-.req span{border:1px solid var(--line2);padding:2px 6px;color:var(--muted)}
-.req span b{color:var(--teal);font-weight:500}
+/* 05 files */
+.kinds{display:grid;grid-template-columns:minmax(0,1fr) 90px 28px;gap:6px 10px;align-items:center}
+.kinds .bar{height:7px;background:var(--line);position:relative}
+.kinds .bar i{position:absolute;inset:0 auto 0 0}
+.kinds .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.clusters{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-wrap:wrap;gap:5px}
+.clusters button{font-size:11px}
+.clusters button[aria-pressed="true"]{border-color:var(--orange);color:var(--orange)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-</head>
-<body>
 
 <header class="top">
   <h1><b>ATLAS</b></h1>
   <div class="meta">
-    <span>repo <b>janancy/flame-finders</b></span>
-    <span>NASA Space Apps <b>2026</b></span>
-    <span>commits <b>23</b></span>
-    <span>files <b>65</b></span>
-    <span>investigations <b>26</b></span>
+    <span>chats <b id="mChats">0</b></span>
+    <span>files <b id="mFiles">0</b></span>
+    <span>repos <b id="mRepos">0</b></span>
+    <span>last active <b id="mLast">–</b></span>
   </div>
+  <div class="status" id="status">connecting…</div>
 </header>
 
 <main class="grid">
-
-  <!-- 01 -->
   <section class="p s8">
-    <div class="ph"><span class="n c-pink">01</span><span class="t">PSI-Graph</span><span class="sub">· 26 NASA investigations, by flight platform</span>
-      <span class="r"><span>★ 41,882</span><span class="ok">READY</span></span></div>
-    <div class="pb" id="graphWrap">
-      <canvas id="graph" aria-label="Network graph of 26 PSI investigations grouped by flight platform"></canvas>
+    <div class="ph"><span class="n c-pink">01</span><span class="t">Mind map</span><span class="sub">· everything you've made with Claude</span>
+      <span class="r"><span id="mapCount">★ 0</span><button id="addBtn" hidden>+ add</button></span></div>
+    <div class="pb" id="mapWrap">
+      <canvas id="map" aria-label="Mind map of your chats and files"></canvas>
       <div class="legend" id="legend"></div>
-      <div class="gfoot" id="gfoot"></div>
-      <div class="gfoot2">hover a node · drag to nudge</div>
+      <div class="mfoot"><span>click a node to open it · drag to move</span><span id="mstat"></span></div>
       <div class="tip" id="tip"></div>
     </div>
   </section>
 
-  <!-- 02 -->
-  <section class="p s4">
-    <div class="ph"><span class="n c-orange">02</span><span class="t">Files</span><span class="sub">· repo layout</span>
-      <span class="r"><span>★ 65</span><span class="ok">READY</span></span></div>
-    <div class="pb tree">
-      <svg id="tree" viewBox="0 0 360 230" role="img" aria-label="Repository file layout"></svg>
-      <div class="codebox">
-        <div class="hd"><span>README.md</span><span>271 B</span></div>
-<pre><span class="cm">---</span>
-<span class="h"># Flame in Freefall</span>
-The Flame Finders | 2026 NASA Space Apps
-An SI-powered dashboard that helps users
-find, compare, and understand NASA
-microgravity combustion research for
-spacecraft fire safety.</pre>
-      </div>
-    </div>
-  </section>
-
-  <!-- 03 -->
-  <section class="p s6">
-    <div class="ph"><span class="n c-teal">03</span><span class="t">Experimental tables</span><span class="sub">· 25 CSVs from S3</span>
-      <span class="r"><span>★ 2,954 rows</span><span class="ok">READY</span></span></div>
+  <section class="p s4 hl" id="chatPanel">
+    <div class="ph"><span class="n c-violet">02</span><span class="t">Talk to Claude</span><span class="sub">· knows your map</span>
+      <span class="r"><span id="chatState" class="warn">…</span></span></div>
     <div class="pb">
-      <div class="ctl"><span>tables/</span>
-        <button id="sRows" aria-pressed="true">sort: rows</button>
-        <button id="sSize" aria-pressed="false">sort: size</button>
-      </div>
-      <div class="bars" id="bars"></div>
-    </div>
-  </section>
-
-  <!-- 04 -->
-  <section class="p s6 hl">
-    <div class="ph"><span class="n c-violet">04</span><span class="t">app.py</span><span class="sub">· Streamlit, data to dashboard</span>
-      <span class="r"><span>★ 358 lines</span><span class="ok">READY</span></span></div>
-    <div class="pb app">
-      <div class="code">
-        <ol>
-          <li><span class="cm">st.set_page_config(</span>page_title=<span class="s">"FLAME"</span>, layout=<span class="s">"wide"</span>)</li>
-          <li> </li>
-          <li><span class="k">def</span> call_api(params):</li>
-          <li>    r = requests.get(LAMBDA_URL, params=params,</li>
-          <li>        headers=API_HEADERS, timeout=<span class="h">30</span>)</li>
-          <li>    <span class="k">return</span> r.json()</li>
-          <li> </li>
-          <li><span class="cm">@st.cache_data(ttl=600)</span></li>
-          <li class="on"><span class="k">def</span> load_tables():</li>
-          <li class="on">    <span class="s">"""Ask the Lambda function for every table"""</span></li>
-          <li>    files = call_api({<span class="s">"action"</span>: <span class="s">"list"</span>})[<span class="s">"files"</span>]</li>
-          <li> </li>
-          <li>tab_over, tab_explore, tab_compare,</li>
-          <li>    tab_chart, tab_predict = st.tabs(...)</li>
-        </ol>
-        <div class="term">$ streamlit run app.py<br><b>✓</b> 25 tables loaded · 5 tabs</div>
-      </div>
-      <div class="pipe">
-        <div class="hd"><span>tabs</span><span>5/5</span></div>
-        <div id="tabs"></div>
-        <div class="prog"><div>voice chat · voice search on</div><div class="tr"><i></i></div></div>
+      <div class="chat">
+        <div id="thread" aria-live="polite"></div>
+        <div class="chips" id="chips"></div>
+        <div class="composer">
+          <textarea id="ask" placeholder="Ask anything, or ask about something on your map…" aria-label="Message to Claude"></textarea>
+          <div class="btns">
+            <button id="mic" aria-pressed="false" hidden title="Talk instead of typing">mic</button>
+            <button id="send">send</button>
+            <button id="stop" hidden>stop</button>
+          </div>
+        </div>
+        <div class="note" id="chatNote"></div>
       </div>
     </div>
   </section>
 
-  <!-- 05 -->
   <section class="p s4">
-    <div class="ph"><span class="n c-yellow">05</span><span class="t">PSI archive</span><span class="sub">· file_index.csv</span>
-      <span class="r"><span>★ 13.1 TB</span><span class="st" id="idxPct">INDEXING</span></span></div>
+    <div class="ph"><span class="n c-orange">03</span><span class="t" id="selTitle">Selected</span><span class="sub" id="selSub">· pick a node</span></div>
+    <div class="pb sel" id="sel"><p class="empty">Click any node on the map to see what it is, open it, or ask Claude about it.</p></div>
+  </section>
+
+  <section class="p s4">
+    <div class="ph"><span class="n c-teal">04</span><span class="t">Recent</span><span class="sub">· newest first</span>
+      <span class="r"><span id="recCount">★ 0</span></span></div>
     <div class="pb">
-      <div class="donut">
-        <svg id="donut" viewBox="0 0 220 220" role="img" aria-label="Files per investigation"></svg>
-        <div class="cn"><b>41,882</b><span>files · 26 studies</span></div>
-      </div>
-      <div class="idx" id="idx"></div>
+      <div class="syncrow"><button id="sync">sync Claude Code chats</button><span id="syncNote"></span></div>
+      <div class="rec" id="rec"></div>
     </div>
   </section>
 
-  <!-- 06 -->
   <section class="p s4">
-    <div class="ph"><span class="n c-blue">06</span><span class="t">Commits</span><span class="sub">· Nov 14–15, 2026</span>
-      <span class="r"><span>★ 23</span><span class="ok">READY</span></span></div>
+    <div class="ph"><span class="n c-yellow">05</span><span class="t">Files</span><span class="sub">· by kind</span>
+      <span class="r"><span id="fileCount">★ 0</span></span></div>
     <div class="pb">
-      <div class="sq" id="sq" role="group" aria-label="Commits, oldest first"></div>
-      <div class="cmsg" id="cmsg"></div>
-      <div class="authors" id="authors"></div>
-    </div>
-  </section>
-
-  <!-- 07 -->
-  <section class="p s4">
-    <div class="ph"><span class="n c-green">07</span><span class="t">Stack</span><span class="sub">· how data reaches you</span>
-      <span class="r"><span>★ 5 deps</span><span class="ok">READY</span></span></div>
-    <div class="pb">
-      <div class="flow">
-        <div class="node"><b>NASA PSI</b><span>26 investigations</span></div>
-        <div class="arrow">↓</div>
-        <div class="node"><b>AWS S3</b><span>experimental tables</span></div>
-        <div class="arrow">↓</div>
-        <div class="node"><b>AWS Lambda</b><span>action=list · table</span></div>
-        <div class="arrow">↓</div>
-        <div class="node" style="border-color:var(--green)"><b>Streamlit · FLAME</b><span>cached 10 min</span></div>
-      </div>
-      <div class="req">
-        <span><b>streamlit</b>&gt;=1.40</span><span><b>pandas</b></span><span><b>plotly</b></span><span><b>requests</b></span><span><b>streamlit-mic-recorder</b></span>
-      </div>
+      <div class="kinds" id="kinds"></div>
+      <div class="clusters" id="clusters" role="group" aria-label="Show one area on the map"></div>
     </div>
   </section>
 </main>
 
 <script>
-const INV=[["PSI-117","PSI-117","Ground","Droplet",16],["PSI-159","ACME CFI-G","ISS","Flames of Gaseous Fuels",3145],["PSI-10","ACME/Flame Design","ISS","Flames of Gaseous Fuels",3316],["PSI-62","PSI-62","Ground","Spacecraft Fire Safety",1],["PSI-60","PSI-60","Ground","Gaseous",1],["PSI-181","PSI-181","ISS","Solder Joints",340],["PSI-142","PSI-142","Ground","Spacecraft Fire Safety",3],["PSI-108","STDCE-1","Space Shuttle","Other",56],["PSI-101","SAME-R","ISS","Spacecraft Fire Safety",344],["PSI-115","PSI-115","Ground","Smoke Aerosol",47],["PSI-98","SAFFIRE-I","ISS","Spacecraft Fire Safety",76],["PSI-39","CFI","ISS","Droplets",2696],["PSI-102","SAME","ISS","Spacecraft Fire Safety",101],["PSI-106","SLICE","ISS","Other",0],["PSI-99","SAFFIRE-II","Cygnus","Surface Combustion",217],["PSI-107","SPICE","ISS","Fire Safety",188],["PSI-100","SAFFIRE-III","ISS","Spacecraft Fire Safety",87],["PSI-21","ACME CLD Flame","ISS","Flames of Gaseous Fuels",4794],["PSI-25","BASS-II","ISS","Spacecraft Fire Safety",695],["PSI-20","ACME BRE","ISS","Flames of Gaseous Fuels",2351],["PSI-68","FLEX-2","ISS","Spacecraft Fire Safety",10156],["PSI-22","ACME E-FIELD","ISS","Laminar Flames",2305],["PSI-23","ACME s-Flame","ISS","Flames of Gaseous Fuels",4149],["PSI-69","FLEX","ISS","Spacecraft Fire Safety",6555],["PSI-26","BASS","ISS","Spacecraft Fire Safety",210],["PSI-47","DAFT / DAFT-2","ISS","Spacecraft Fire Safety",33]];
-const TABLES=[["PSI-10","Flame Design · Inverse",17314,120],["PSI-10","Flame Design · Normal",26933,207],["PSI-100","SAFFIRE-3",239,2],["PSI-101","SAME-R",5674,109],["PSI-102","SAME",331,8],["PSI-106","Slice",734,12],["PSI-107","Spice",31205,469],["PSI-108","STDCE-1 (1)",6601,38],["PSI-108","STDCE-1",7111,38],["PSI-142","Data Summary Table",727,8],["PSI-159","CFI-G · Inverse Flames",39422,1015],["PSI-159","CFI-G · Normal Flames",22166,179],["PSI-181","Experimental Table",688,8],["PSI-20","ACME BRE",1113,18],["PSI-21","CLD Flame",2454,32],["PSI-22","ACME E-FIELD Flames",2475,32],["PSI-23","ACME s-Flame",2456,18],["PSI-25","BASS-II",16590,129],["PSI-26","BASS",4726,122],["PSI-39","CFI",7792,87],["PSI-47","DAFT",518,2],["PSI-68","Flex2",1029,8],["PSI-69","FLEX",24776,274],["PSI-98","SAFFIRE-1",469,4],["PSI-99","SAFFIRE-2",1973,15]];
-const COMMITS=[["dcdf273","Nov 14","janancy","Initial commit"],["5577b42","Nov 14","janancy","Update requirements.txt to include streamlit, pandas, and plotly"],["122216e","Nov 14","janancy","Add initial Streamlit app with title and message"],["9a0bbe6","Nov 14","janancy","Add initial investigations CSV file with headers"],["3a29367","Nov 14","janancy","Add project notes documentation"],["c868d0b","Nov 14","janancy","Add .env and secrets.toml to .gitignore"],["5a6893f","Nov 14","janancy","Revise README title and add project details"],["497c1dd","Nov 14","janancy","Add initial project notes document"],["310d213","Nov 14","janancy","Add Streamlit, Pandas, and Plotly to requirements"],["68e418c","Nov 14","janancy","Implement data loading and filtering for dashboard"],["6a49e7c","Nov 14","janancy","Update app.py"],["11ad186","Nov 14","ballesterosjoshua05-crypto","Update README.md"],["fb642bd","Nov 14","ballesterosjoshua05-crypto","Update investigations.csv"],["1f97e6b","Nov 14","ballesterosjoshua05-crypto","Add files via upload"],["bd33e69","Nov 14","janancy","Refactor app.py to load and display investigation data"],["10ef54f","Nov 14","janancy","Update print statement from 'Hello' to 'Goodbye'"],["f5237ff","Nov 14","janancy","Add requests library to requirements"],["ca29191","Nov 14","janancy","Integrate AWS Lambda API for loading data tables"],["207838a","Nov 14","janancy","Added Dev Container Folder"],["9d5abb9","Nov 14","janancy","Create .streamlit"],["7194ee0","Nov 15","Claude","Add voice search to the Explore tab"],["081bfa4","Nov 15","ballesterosjoshua05-crypto","Merge pull request #1 from janancy/add-voice-search"],["9975568","Nov 15","janancy","Add voice chat, Predict tab, FLAME title"]];
+"use strict";
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const PAL=["--pink","--blue","--orange","--green","--violet","--yellow","--teal","--red"].map(css);
-const fmt=n=>n.toLocaleString("en-US");
+const KINDS={chat:{label:"Claude chats",col:"--pink"},doc:{label:"Docs",col:"--blue"},page:{label:"Pages",col:"--orange"},design:{label:"Designs",col:"--violet"},repo:{label:"Repos",col:"--green"},note:{label:"Notes",col:"--yellow"}};
+const kindCol=k=>css((KINDS[k]||KINDS.note).col);
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $=id=>document.getElementById(id);
+const el=(tag,props={},kids=[])=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==="text")e.textContent=v;else if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const c of[].concat(kids))if(c!=null)e.append(c);return e};
+const safeUrl=u=>typeof u==="string"&&u.startsWith("https://")?u:null;
+const fmtDate=d=>{if(!d)return"";const t=new Date(d);return isNaN(t)?String(d):t.toLocaleDateString("en-US",{month:"short",day:"numeric"})};
 
-/* ---------- 01 graph ---------- */
-(function(){
-  const GROUP=s=>/fire safety|smoke|fire/i.test(s)?"Fire safety":/gas|flame|laminar/i.test(s)?"Gaseous flames":/droplet/i.test(s)?"Droplets":"Other";
-  const GROUPS={"Fire safety":PAL[0],"Gaseous flames":PAL[1],"Droplets":PAL[2],"Other":PAL[6]};
-  const plats=["ISS","Ground","Space Shuttle","Cygnus"];
-  const cv=document.getElementById("graph"),wrap=document.getElementById("graphWrap"),ctx=cv.getContext("2d"),tip=document.getElementById("tip");
-  let W,H,nodes=[],links=[],parts=[],drag=null,hover=null;
-  // legend
-  const cnt={};INV.forEach(i=>{const g=GROUP(i[3]);cnt[g]=(cnt[g]||0)+1});
-  document.getElementById("legend").innerHTML=Object.entries(GROUPS).map(([g,c])=>`<div><i style="background:${c}"></i>${g}<span>${cnt[g]||0}</span></div>`).join("")+`<small>size = files in archive</small>`;
-  function build(){
-    const r=wrap.getBoundingClientRect();W=r.width;H=r.height;
-    const dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-    const cx=W*0.56,cy=H*0.5,R=Math.min(W,H);
-    const hubPos={"ISS":[cx-R*0.14,cy-R*0.02],"Ground":[cx+R*0.42,cy-R*0.3],"Space Shuttle":[cx+R*0.45,cy+R*0.3],"Cygnus":[cx-R*0.38,cy+R*0.36]};
-    nodes=[{id:"flame-finders",x:cx+R*0.34,y:cy+R*0.02,r:11,col:PAL[3],root:true}];
-    plats.forEach(p=>{const [x,y]=hubPos[p];nodes.push({id:p,x,y,r:7,col:"#c9d1e0",hub:true})});
-    plats.forEach(p=>links.push([0,nodes.findIndex(n=>n.id===p)]));
-    links=plats.map(p=>[0,nodes.findIndex(n=>n.id===p)]);
-    parts=[];
-    const byP={};INV.forEach(i=>(byP[i[2]]=byP[i[2]]||[]).push(i));
-    for(const p of plats){
-      const hi=nodes.findIndex(n=>n.id===p),h=nodes[hi],list=byP[p]||[];
-      list.forEach((i,k)=>{
-        const a=k/list.length*Math.PI*2+(p==="ISS"?0.3:1.2),d=(p==="ISS"?R*0.27:R*0.1)*(0.75+0.35*((k*37)%10)/10);
-        const col=GROUPS[GROUP(i[3])];
-        const n={id:i[1],acc:i[0],sub:i[3],plat:p,files:i[4],x:h.x+Math.cos(a)*d,y:h.y+Math.sin(a)*d,r:2.5+Math.sqrt(i[4])/9,col};
-        nodes.push(n);links.push([hi,nodes.length-1]);
-        const np=Math.min(90,Math.round(Math.sqrt(i[4])*1.4));
-        for(let j=0;j<np;j++){const t=Math.random()*Math.PI*2,s=(n.r+4)+Math.abs(gauss())*(8+n.r*1.3);
-          parts.push({n,ox:Math.cos(t)*s,oy:Math.sin(t)*s,ph:Math.random()*6.28,sz:Math.random()*1.4+0.5,col})}
+const state={items:[],live:[],selected:null,focus:null,owner:false,db:null,uid:null};
+const all=()=>{const seen=new Set(state.items.map(i=>i.url));return state.items.concat(state.live.filter(l=>!seen.has(l.url)))};
+
+/* ---------- 01 mind map ---------- */
+const Map_=(()=>{
+  const cv=$("map"),wrap=$("mapWrap"),ctx=cv.getContext("2d"),tip=$("tip");
+  let W=0,H=0,nodes=[],links=[],parts=[],hover=null,drag=null,moved=false,raf=0;
+  function layout(){
+    const r=wrap.getBoundingClientRect();W=r.width;H=r.height;const dpr=devicePixelRatio||1;
+    cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+    const items=all(),clusters=[...new Set(items.map(i=>i.cluster||"Other"))];
+    const cx=W*(W>700?0.56:0.5),cy=H*0.5,R=Math.min(W*0.42,H*0.4);
+    nodes=[{id:"you",label:"you",x:cx,y:cy,r:12,col:css("--green"),root:true}];links=[];parts=[];
+    clusters.forEach((c,ci)=>{
+      const a=-Math.PI/2+ci/clusters.length*Math.PI*2;
+      const hub={id:"c:"+c,label:c,x:cx+Math.cos(a)*R*0.55,y:cy+Math.sin(a)*R*0.62,r:7,col:"#c9d1e0",hub:true,cluster:c};
+      nodes.push(hub);links.push([nodes[0],hub]);
+      const kids=items.filter(i=>(i.cluster||"Other")===c);
+      kids.forEach((it,k)=>{
+        const spread=Math.min(Math.PI*1.1,0.55*kids.length);
+        const b=a+(kids.length>1?(k/(kids.length-1)-0.5)*spread:0);
+        const d=R*0.40+(k%2)*R*0.24;
+        const n={id:it.key,label:it.title,item:it,x:hub.x+Math.cos(b)*d,y:hub.y+Math.sin(b)*d,r:5.5,col:kindCol(it.kind),cluster:c};
+        nodes.push(n);links.push([hub,n]);
+        for(let j=0;j<26;j++){const t=Math.random()*6.283,s=8+Math.abs(g())*16;parts.push({n,ox:Math.cos(t)*s,oy:Math.sin(t)*s,ph:Math.random()*6.28,sz:Math.random()*1.2+0.4})}
       });
-    }
-    document.getElementById("gfoot").textContent=`nodes ${nodes.length} · links ${links.length} · signals ${fmt(parts.length)}`;
+    });
+    $("mstat").textContent=`nodes ${nodes.length} · links ${links.length} · signals ${parts.length}`;
   }
-  function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)}
+  const g=()=>Math.random()+Math.random()+Math.random()-1.5;
+  function pill(x,y,label,col,strong){
+    ctx.font=(strong?"bold ":"")+"10px "+css("--mono");
+    const t=label.length>24?label.slice(0,23)+"…":label,w=ctx.measureText(t).width+12;
+    const lx=Math.min(Math.max(4,x),W-w-4);
+    ctx.fillStyle="rgba(10,12,16,.92)";ctx.strokeStyle=col;ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect?ctx.roundRect(lx,y-8,w,16,8):ctx.rect(lx,y-8,w,16);ctx.fill();ctx.stroke();
+    ctx.fillStyle=strong?col:"#d4dae6";ctx.fillText(t,lx+6,y+3.5);
+  }
   function draw(t){
     ctx.clearRect(0,0,W,H);
-    // grid dots
-    ctx.fillStyle="#141822";for(let x=12;x<W;x+=24)for(let y=12;y<H;y+=24)ctx.fillRect(x,y,1,1);
-    ctx.lineWidth=1;
-    for(const [a,b] of links){const A=nodes[a],B=nodes[b];ctx.strokeStyle=(hover&&(hover===A||hover===B))?"rgba(255,255,255,.55)":"rgba(160,170,190,.16)";ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke()}
-    for(const p of parts){const w=reduce?0:Math.sin(t/900+p.ph)*2;ctx.globalAlpha=hover&&hover!==p.n?0.18:0.7;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.n.x+p.ox+w,p.n.y+p.oy+w*0.6,p.sz,0,7);ctx.fill()}
+    ctx.fillStyle="#131722";for(let x=12;x<W;x+=24)for(let y=12;y<H;y+=24)ctx.fillRect(x,y,1,1);
+    const dimmed=n=>state.focus&&n.cluster&&n.cluster!==state.focus;
+    for(const[a,b]of links){const on=hover&&(hover===a||hover===b)||state.selected&&(b.item===state.selected);
+      ctx.strokeStyle=on?"rgba(255,255,255,.6)":dimmed(b)?"rgba(160,170,190,.05)":"rgba(160,170,190,.18)";ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()}
+    for(const p of parts){const w=reduce?0:Math.sin(t/1000+p.ph)*2;ctx.globalAlpha=dimmed(p.n)?0.06:(hover&&hover!==p.n?0.25:0.65);ctx.fillStyle=p.n.col;ctx.beginPath();ctx.arc(p.n.x+p.ox+w,p.n.y+p.oy+w*.6,p.sz,0,7);ctx.fill()}
     ctx.globalAlpha=1;
+    const narrow=W<600;
     for(const n of nodes){
+      ctx.globalAlpha=dimmed(n)?0.25:1;
+      const isSel=n.item&&n.item===state.selected;
+      if(isSel){ctx.strokeStyle=n.col;ctx.lineWidth=2;ctx.beginPath();ctx.arc(n.x,n.y,n.r+5,0,7);ctx.stroke();ctx.lineWidth=1}
       ctx.fillStyle=n.col;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
-      if(n.root||n.hub||n===hover||n.files>2000){
-        ctx.font="10px "+css("--mono");const label=n.root?"flame-finders":n.hub?n.id+"/":n.id;
-        const tw=ctx.measureText(label).width+10,lx=n.x+n.r+5,ly=n.y-8;
-        ctx.fillStyle="rgba(10,12,16,.9)";ctx.strokeStyle=n.root?n.col:"rgba(200,210,225,.5)";
-        roundRect(lx,ly,tw,16,8);ctx.fill();ctx.stroke();ctx.fillStyle=n.root?n.col:"#d4dae6";ctx.fillText(label,lx+5,ly+11.5);
-      }
-      if(n.root){ctx.fillStyle="#06070a";ctx.font="bold 10px "+css("--mono");ctx.fillText("F",n.x-3,n.y+3.5)}
+      if(n.root){ctx.fillStyle="#06070a";ctx.font="bold 10px "+css("--mono");ctx.fillText("A",n.x-3,n.y+3.5);pill(n.x+n.r+5,n.y,"you",n.col,true)}
+      else if(n.hub)pill(n.x+n.r+5,n.y,n.label+"/","rgba(200,210,225,.55)",false);
+      else if(!narrow||n===hover||isSel)pill(n.x+n.r+4,n.y,n.label,isSel||n===hover?n.col:"rgba(120,130,150,.35)",isSel);
     }
-    if(!reduce)requestAnimationFrame(draw);
+    ctx.globalAlpha=1;
+    if(!reduce)raf=requestAnimationFrame(draw);
   }
-  function roundRect(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
-  function pick(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<Math.max(n.r+6,10)&&d<bd){bd=d;best=n}}return {n:best,x,y}}
-  cv.addEventListener("pointermove",e=>{
-    const {n,x,y}=pick(e);
-    if(drag){drag.x=x;drag.y=y;if(reduce)draw(0);return}
-    hover=n;cv.style.cursor=n?"grab":"default";
-    if(n&&!n.root&&!n.hub){tip.style.display="block";tip.innerHTML=`<b>${n.id}</b> · ${n.acc}<br>${n.sub}<br>platform: ${n.plat}<br>${fmt(n.files)} files`;
-      tip.style.left=Math.min(x+12,W-250)+"px";tip.style.top=Math.min(y+12,H-90)+"px"}else tip.style.display="none";
-    if(reduce)draw(0);
-  });
-  cv.addEventListener("pointerdown",e=>{const {n}=pick(e);if(n){drag=n;cv.setPointerCapture(e.pointerId)}});
-  cv.addEventListener("pointerup",()=>drag=null);
+  function pick(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=1e9;for(const n of nodes){const d=Math.hypot(n.x-x,n.y-y);if(d<Math.max(n.r+8,14)&&d<bd){bd=d;best=n}}return{n:best,x,y}}
+  cv.addEventListener("pointermove",e=>{const{n,x,y}=pick(e);
+    if(drag){moved=true;drag.x=x;drag.y=y;if(reduce)draw(0);return}
+    hover=n;cv.style.cursor=n?"pointer":"default";
+    if(n&&n.item){tip.style.display="block";tip.replaceChildren(el("b",{text:n.item.title}),el("br"),document.createTextNode(`${(KINDS[n.item.kind]||KINDS.note).label} · ${n.cluster}${n.item.date?" · "+fmtDate(n.item.date):""}`));
+      tip.style.left=Math.min(x+12,W-270)+"px";tip.style.top=Math.min(y+12,H-60)+"px"}else tip.style.display="none";
+    if(reduce)draw(0)});
+  cv.addEventListener("pointerdown",e=>{const{n}=pick(e);if(n){drag=n;moved=false;cv.setPointerCapture(e.pointerId)}});
+  cv.addEventListener("pointerup",()=>{if(drag&&!moved){if(drag.item)select(drag.item);else if(drag.hub)setFocus(state.focus===drag.cluster?null:drag.cluster)}drag=null});
   cv.addEventListener("pointerleave",()=>{hover=null;tip.style.display="none";if(reduce)draw(0)});
-  build();requestAnimationFrame(draw);
-  let to;addEventListener("resize",()=>{clearTimeout(to);to=setTimeout(()=>{build();if(reduce)draw(0)},150)});
+  let to;addEventListener("resize",()=>{clearTimeout(to);to=setTimeout(rebuild,150)});
+  function rebuild(){layout();if(reduce)draw(0)}
+  layout();raf=requestAnimationFrame(draw);
+  return{rebuild,redraw:()=>{if(reduce)draw(0)}};
 })();
 
-/* ---------- 02 tree ---------- */
-(function(){
-  const s=document.getElementById("tree");
-  const box=(x,y,w,label,meta,col,big)=>`<g><rect x="${x}" y="${y}" width="${w}" height="${big?34:28}" fill="#11141b" stroke="${col}" /><rect x="${x}" y="${y}" width="3" height="${big?34:28}" fill="${col}"/><text x="${x+9}" y="${y+12}" fill="#d4dae6" font-size="10" font-family="JetBrains Mono, monospace">${label}</text><text x="${x+9}" y="${y+23}" fill="#6c7588" font-size="8.5" font-family="JetBrains Mono, monospace">${meta}</text></g>`;
-  const line=(x1,y1,x2,y2)=>`<path d="M${x1} ${y1} C ${(x1+x2)/2} ${y1}, ${(x1+x2)/2} ${y2}, ${x2} ${y2}" stroke="#2a3140" fill="none"/>`;
-  s.innerHTML=
-    line(84,34,190,22)+line(84,34,190,64)+line(190,64,250,104)+line(84,34,30,92)+line(30,120,60,150)+line(84,34,200,150)+line(84,34,140,196)+
-    box(12,18,120,"app.py","358 lines · 13.7 KB",PAL[4],1)+
-    box(190,8,150,"PSI-*.json","26 files · 21.0 MB",PAL[0])+
-    box(190,50,150,"file_index.csv","41,882 rows · 5.0 MB",PAL[5])+
-    box(222,92,126,"tables_index.csv","25 rows · 2 KB",PAL[6])+
-    box(8,92,100,"data/","investigations.csv",PAL[2])+
-    box(14,140,110,"*_Experimental","25 CSVs · 220 KB",PAL[6])+
-    box(160,140,130,"investigations.json","26 records · 275 KB",PAL[1])+
-    box(100,186,150,"requirements.txt","5 deps · .devcontainer",PAL[3]);
-})();
+function renderLegend(){
+  const items=all(),cnt={};items.forEach(i=>cnt[i.kind]=(cnt[i.kind]||0)+1);
+  $("legend").replaceChildren(...Object.entries(KINDS).filter(([k])=>cnt[k]).map(([k,v])=>{const i=el("i");i.style.background=kindCol(k);return el("div",{},[i,v.label,el("span",{text:String(cnt[k])})])}));
+}
 
-/* ---------- 03 bars ---------- */
-(function(){
-  const el=document.getElementById("bars"),bR=document.getElementById("sRows"),bS=document.getElementById("sSize");
-  function render(by){
-    const k=by==="rows"?3:2,rows=[...TABLES].sort((a,b)=>b[k]-a[k]),max=rows[0][k];
-    el.innerHTML=rows.map(r=>`<div class="nm">${r[1]} <em>${r[0]}</em></div><div class="bar"><i style="width:${Math.max(1.5,r[k]/max*100)}%"></i></div><div class="v">${k===3?fmt(r[3]):(r[2]/1024).toFixed(1)+" KB"}</div>`).join("");
-    bR.setAttribute("aria-pressed",by==="rows");bS.setAttribute("aria-pressed",by!=="rows");
+/* ---------- 03 selected ---------- */
+function select(it){state.selected=it;renderSel();Map_.redraw()}
+function renderSel(){
+  const it=state.selected,box=$("sel");
+  if(!it){$("selTitle").textContent="Selected";$("selSub").textContent="· pick a node";box.replaceChildren(el("p",{class:"empty",text:"Click any node on the map to see what it is, open it, or ask Claude about it."}));return}
+  $("selTitle").textContent=(KINDS[it.kind]||KINDS.note).label.replace(/s$/,"");$("selSub").textContent="· "+(it.cluster||"Other");
+  const url=safeUrl(it.url);
+  const dl=el("dl",{class:"kv"},[el("dt",{text:"area"}),el("dd",{text:it.cluster||"Other"}),el("dt",{text:"date"}),el("dd",{text:it.date?fmtDate(it.date):"–"})]);
+  const acts=el("div",{class:"actions"},[
+    url?el("a",{href:url,target:"_blank",rel:"noopener",text:"open ↗"}):null,
+    el("button",{text:"ask Claude about this",onclick:()=>{$("ask").value=`Tell me about "${it.title}" and what I could do next with it.`;$("ask").focus()}}),
+    state.owner&&it._id?el("button",{text:"remove",onclick:e=>removeItem(it,e.currentTarget)}):null]);
+  box.replaceChildren(el("h2",{text:it.title}),dl,it.summary?el("p",{class:"sum",text:it.summary}):null,acts);
+}
+async function removeItem(it,b){if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="click again to remove";return}
+  try{await state.db.collection("nodes").doc(it._id).delete();state.selected=null;renderSel()}catch(e){$("status").textContent="Could not remove: "+(e.code||"error")}
+}
+function showAddForm(){
+  state.selected=null;$("selTitle").textContent="Add to map";$("selSub").textContent="· a note, link or file";
+  const clusters=[...new Set(all().map(i=>i.cluster))];
+  const f=el("form",{class:"add"},[
+    el("label",{},["title",el("input",{id:"fTitle",required:"",maxlength:"120"})]),
+    el("label",{},["area",el("input",{id:"fCluster",list:"clusterList",value:clusters[0]||"Projects",maxlength:"40"})]),
+    el("datalist",{id:"clusterList"},clusters.map(c=>el("option",{value:c}))),
+    el("label",{},["kind",el("select",{id:"fKind"},Object.entries(KINDS).map(([k,v])=>el("option",{value:k,text:v.label})))]),
+    el("label",{},["link (optional, https://…)",el("input",{id:"fUrl",type:"url"})]),
+    el("label",{},["note",el("textarea",{id:"fSum",rows:"2",maxlength:"400"})]),
+    el("div",{class:"actions"},[el("button",{type:"submit",text:"add to map"}),el("button",{type:"button",text:"cancel",onclick:()=>renderSel()})])]);
+  f.addEventListener("submit",async e=>{e.preventDefault();
+    const data={title:$("fTitle").value.trim(),cluster:$("fCluster").value.trim()||"Other",kind:$("fKind").value,url:safeUrl($("fUrl").value.trim())||"",summary:$("fSum").value.trim(),date:new Date().toISOString().slice(0,10)};
+    if(!data.title)return;
+    try{await state.db.collection("nodes").add(data);renderSel()}catch(err){$("status").textContent="Could not add: "+(err.code||"error")}});
+  $("sel").replaceChildren(f);setTimeout(()=>$("fKind").value="note",0);
+}
+$("addBtn").onclick=showAddForm;
+
+/* ---------- 04 recent + 05 files ---------- */
+function renderLists(){
+  const items=all().slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  $("rec").replaceChildren(...items.map(it=>{const i=el("i");i.style.background=kindCol(it.kind);
+    return el("button",{onclick:()=>select(it),title:it.title},[i,el("span",{class:"nm",text:it.title}),el("small",{text:fmtDate(it.date)})])}));
+  if(!items.length)$("rec").replaceChildren(el("p",{class:"empty",text:"Nothing here yet. Things you make with Claude will show up here once they're added to your map."}));
+  const cnt={};items.forEach(i=>cnt[i.kind]=(cnt[i.kind]||0)+1);const max=Math.max(1,...Object.values(cnt));
+  $("kinds").replaceChildren(...Object.entries(KINDS).flatMap(([k,v])=>{const bar=el("div",{class:"bar"}),i=el("i");i.style.width=((cnt[k]||0)/max*100)+"%";i.style.background=kindCol(k);bar.append(i);
+    return[el("div",{text:v.label}),bar,el("div",{class:"v",text:String(cnt[k]||0)})]}));
+  const clusters=[...new Set(items.map(i=>i.cluster||"Other"))];
+  $("clusters").replaceChildren(el("button",{text:"all",["aria-pressed"]:String(!state.focus),onclick:()=>setFocus(null)}),...clusters.map(c=>el("button",{text:c,["aria-pressed"]:String(state.focus===c),onclick:()=>setFocus(c)})));
+  const chats=cnt.chat||0,files=(cnt.doc||0)+(cnt.page||0)+(cnt.design||0)+(cnt.note||0);
+  $("mChats").textContent=chats;$("mFiles").textContent=files;$("mRepos").textContent=cnt.repo||0;$("mLast").textContent=items[0]?fmtDate(items[0].date):"–";
+  $("mapCount").textContent="★ "+items.length;$("recCount").textContent="★ "+items.length;$("fileCount").textContent="★ "+files;
+}
+function setFocus(c){state.focus=c;renderLists();Map_.redraw()}
+function refreshAll(){renderLegend();renderLists();Map_.rebuild();if(state.selected&&!all().includes(state.selected))state.selected=all().find(i=>i.key===state.selected.key)||null;renderSel()}
+
+/* ---------- 02 chat ---------- */
+const chat={history:[],sample:null,ctl:null,busy:false};
+function md(text){ // escape, then a small safe subset of markdown
+  const esc=String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  const lines=esc.split("\n");let out="",inList=false;
+  for(const ln of lines){const m=ln.match(/^\s*[-*•]\s+(.*)/)||ln.match(/^\s*\d+[.)]\s+(.*)/);
+    const fmt=s=>s.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");
+    if(m){if(!inList){out+="<ul>";inList=true}out+="<li>"+fmt(ln.replace(/^\s*[-*•]\s+/,"").replace(/^\s*(\d+[.)])\s+/,"<b>$1</b> "))+"</li>"}
+    else{if(inList){out+="</ul>";inList=false}out+=fmt(ln)+"<br>"}}
+  if(inList)out+="</ul>";return out.replace(/(<br>)+$/,"");
+}
+function bubble(role,text){const b=el("div",{class:"msg "+(role==="user"?"u":"a")},[el("div",{class:"who",text:role==="user"?"you":"claude"})]);const body=el("div");body.innerHTML=md(text);b.append(body);$("thread").append(b);$("thread").scrollTop=1e9;return body}
+function renderThread(){$("thread").replaceChildren();if(!chat.history.length){bubble("assistant","Hi! I can see your map: your chats, docs, pages and repos. Ask me what you were working on, pick up where you left off, or have me quiz you on something.")}else chat.history.forEach(m=>bubble(m.role,m.content))}
+const CHIPS=["What was I working on this week?","Quiz me on one of my practice exams","Which of my projects should I finish first?","Add a note to my map"];
+$("chips").replaceChildren(...CHIPS.map(c=>el("button",{text:c,onclick:()=>{$("ask").value=c;send()}})));
+
+function mapContext(){
+  return all().map(i=>`- [${i.kind}] ${i.title} | area: ${i.cluster} | date: ${i.date||"?"}${i.summary?" | "+i.summary:""}`).join("\n");
+}
+const TOOLS=[
+  {name:"find_items",description:"Search the user's map (chats, docs, pages, designs, repos, notes) by words in the title, area or summary. Returns matching items with their links.",
+   inputSchema:{type:"object",properties:{query:{type:"string"}},required:["query"]},
+   execute:({query})=>{const q=String(query||"").toLowerCase();return all().filter(i=>(i.title+" "+i.cluster+" "+(i.summary||"")).toLowerCase().includes(q)).slice(0,12).map(i=>({title:i.title,kind:i.kind,area:i.cluster,date:i.date,url:i.url||null,summary:i.summary||""}))}},
+  {name:"add_to_map",description:"Pin a new note to the user's mind map. Only use when the user asks to add, save or remember something on their map. Returns 'added' or an error.",
+   inputSchema:{type:"object",properties:{title:{type:"string"},area:{type:"string"},summary:{type:"string"}},required:["title"]},
+   execute:async({title,area,summary})=>{if(!state.owner||!state.db)throw new Error("Only the owner of this page can add to the map.");
+     await state.db.collection("nodes").add({title:String(title).slice(0,120),cluster:String(area||"Notes").slice(0,40),kind:"note",summary:String(summary||"").slice(0,400),url:"",date:new Date().toISOString().slice(0,10)});return"added"}}
+];
+async function send(){
+  const q=$("ask").value.trim();if(!q||chat.busy||!chat.sample)return;
+  $("ask").value="";chat.busy=true;$("send").disabled=true;$("stop").hidden=false;$("chatNote").textContent="";
+  if(!chat.history.length)$("thread").replaceChildren();
+  chat.history.push({role:"user",content:q});bubble("user",q);
+  const out=bubble("assistant","Thinking…");
+  const ctx=`You are Claude, talking with the owner of "Atlas", their personal hub page for everything they've made with Claude. Their map lists these items (titles and short summaries only; you cannot open the files or read past chats, so say so if they ask for details you don't have and suggest opening the item):\n${mapContext()}\n\nToday is ${new Date().toDateString()}. Be warm and clear. Keep answers short unless asked. When teaching, go step by step in plain words. When quizzing, ask one question at a time and wait for their answer. Write math with plain symbols (×, ÷, √, ², fractions as a/b), never LaTeX. Use the tools to search the map or add a note when helpful.\n\n---\n\n`;
+  const turns=chat.history.slice(-16);while(turns.length&&turns[0].role!=="user")turns.shift();
+  const msgs=turns.map((m,i)=>({role:m.role,content:i===0?ctx+m.content:m.content}));
+  chat.ctl=new AbortController();
+  try{
+    const{text,truncated}=await chat.sample(msgs,{signal:chat.ctl.signal,cache:false,tools:TOOLS,onText:({text})=>{out.innerHTML=md(text);$("thread").scrollTop=1e9}});
+    out.innerHTML=md(text);chat.history.push({role:"assistant",content:text});
+    if(truncated)$("chatNote").textContent="That answer was cut short. Ask for less at a time.";
+    saveThread();
+  }catch(e){
+    const keep=e.text||"";out.innerHTML=keep?md(keep):"";
+    if(keep)chat.history.push({role:"assistant",content:keep});else{out.parentElement.remove();chat.history.pop();$("ask").value=q}
+    const copy={cancelled:"",not_granted:"Claude isn't allowed on this page. Use the artifact's Permissions menu to allow it.",sampling_disabled:"Claude isn't available for this account.",rate_limited:"Too many messages right now. Wait a minute and try again.",session_expired:"Sign in to claude.ai again, then retry.",refused:"Claude couldn't answer that one. Try asking it a different way.",empty_completion:"No answer came back. Try a simpler question.",prompt_too_large:"Too much to send at once. Clear the chat and try again."};
+    $("chatNote").textContent=(e.code in copy)?copy[e.code]:"Something went wrong reaching Claude. Your message is back in the box; try again.";
+    if(e.code==="not_granted"||e.code==="sampling_disabled"){$("chatState").textContent="OFF";$("chatState").className="bad"}
+  }finally{chat.busy=false;$("send").disabled=false;$("stop").hidden=true}
+}
+$("send").onclick=send;$("stop").onclick=()=>chat.ctl?.abort();
+$("ask").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
+let saving=Promise.resolve();
+function saveThread(){
+  try{localStorage.setItem("atlas-thread",JSON.stringify(chat.history.slice(-40)))}catch{}
+  if(!state.db||!state.uid)return;
+  saving=saving.then(()=>state.db.collection("data/users/"+state.uid).doc("chat").set({messages:chat.history.slice(-40),updated:new Date().toISOString()})).catch(()=>{});
+}
+async function loadThread(){
+  if(state.db&&state.uid){try{const s=await state.db.collection("data/users/"+state.uid).doc("chat").get();if(s.exists){const m=s.data().messages;if(Array.isArray(m))chat.history=m.filter(x=>x&&(x.role==="user"||x.role==="assistant")&&typeof x.content==="string")}}catch{}}
+  else{try{const m=JSON.parse(localStorage.getItem("atlas-thread")||"[]");if(Array.isArray(m))chat.history=m}catch{}}
+  renderThread();
+}
+const clearBtn=el("button",{text:"clear chat",onclick:()=>{chat.history=[];renderThread();saveThread()}});
+$("chatNote").after(el("div",{class:"chips"},[clearBtn]));
+
+/* ---------- sync live Claude Code sessions (optional) ---------- */
+const SERVER="Claude Code Remote";
+function findSessions(p){
+  if(typeof p==="string"){const s=p.indexOf("{"),e=p.lastIndexOf("}");if(s<0)return[];try{p=JSON.parse(p.slice(s,e+1))}catch{return[]}}
+  if(!p||typeof p!=="object")return[];
+  for(const c of[p?.ccr?.data,p?.data,p?.sessions,Array.isArray(p)?p:null])if(Array.isArray(c))return c;
+  return[];
+}
+async function sync(mcp){
+  $("sync").disabled=true;$("syncNote").textContent="syncing…";
+  try{
+    const r=await mcp.callTool(SERVER,"list_sessions",{limit:50},{cache:{staleTime:60000,gcTime:600000}});
+    const rows=findSessions(r.payload);
+    state.live=rows.filter(s=>s&&typeof s.id==="string").map(s=>({key:"live:"+s.id,kind:"chat",cluster:"Claude Code",title:String(s.title||"Untitled chat"),date:String(s.updated_at||s.created_at||"").slice(0,10),url:"https://claude.ai/code/"+encodeURIComponent(s.id),summary:String(s.post_turn_summary?.recent_action||"")}));
+    $("syncNote").textContent=rows.length?`${rows.length} chats found`:"no chats came back";refreshAll();
+  }catch(e){
+    const copy={needs_reauth:"Reconnect Claude Code Remote in claude.ai Settings → Connectors.",server_not_connected:"Add Claude Code Remote in claude.ai Settings → Connectors.",not_in_manifest:"Sync is turned off for this page.",approval_required:"Sync needs your OK. Click again and allow it.",blocked_by_policy:"Your organization blocks this.",selection_required:"Choose which Claude Code Remote connector to use, then click again.",tool_error:"The connector reported a problem. Try again later.",server_unavailable:"Claude Code Remote isn't answering. Try again in a minute."};
+    $("syncNote").textContent=copy[e.code]||"Couldn't sync right now.";
+  }finally{$("sync").disabled=false}
+}
+
+/* ---------- boot ---------- */
+(async()=>{
+  const timer=setTimeout(()=>{if(!state.items.length)$("status").textContent="map data isn't reachable yet"},10000);
+  const[db,user,sample,dict,mcp]=await Promise.all(["db","user","sample","dictation","mcp"].map(n=>window.claude?.use?.(n).catch(()=>null)??Promise.resolve(null)));
+  // chat
+  chat.sample=sample;
+  if(sample){$("chatState").textContent="READY";$("chatState").className="ok"}else{$("chatState").textContent="OFF";$("chatState").className="bad";$("chatNote").textContent="Talking to Claude works when this page is open on claude.ai.";$("send").disabled=true}
+  // mic
+  if(dict){const mic=$("mic");mic.hidden=false;let base="";
+    dict.onPartial(({text})=>{$("ask").value=base+text});
+    dict.onFinal(({text})=>{base=(base+text).trimStart()+" ";$("ask").value=base});
+    dict.onState(({state:s,reason})=>{const on=s==="listening";mic.setAttribute("aria-pressed",String(on));mic.textContent=on?"● rec":"mic";if(!on&&reason==="not_granted")mic.hidden=true});
+    mic.onclick=()=>{if(dict.active()){dict.stop().catch(()=>{});return}base=$("ask").value?$("ask").value.trimEnd()+" ":"";dict.start().catch(e=>{if(e&&e.code==="not_granted")mic.hidden=true})};
   }
-  bR.onclick=()=>render("rows");bS.onclick=()=>render("size");render("rows");
+  // sync
+  if(mcp)$("sync").onclick=()=>sync(mcp);else{$("sync").disabled=true;$("syncNote").textContent="works on claude.ai"}
+  // data
+  if(user){state.owner=await user.isOwner().catch(()=>false);try{state.uid=await user.id()}catch{}}
+  $("addBtn").hidden=!(state.owner&&db);
+  state.db=db;
+  if(!db){clearTimeout(timer);$("status").textContent="open on claude.ai to load your map";refreshAll();loadThread();return}
+  loadThread();
+  db.collection("nodes").onSnapshot(snap=>{
+    clearTimeout(timer);
+    state.items=snap.docs.map(d=>{const v=d.data()||{};return{_id:d.id,key:"n:"+d.id,title:String(v.title||"Untitled"),kind:KINDS[v.kind]?v.kind:"note",cluster:String(v.cluster||"Other"),date:String(v.date||""),url:safeUrl(v.url)||"",summary:String(v.summary||"")}});
+    $("status").textContent=snap.metadata&&snap.metadata.fromCache?"showing saved copy…":"● live";$("status").className=snap.metadata&&snap.metadata.fromCache?"status warn":"status ok";
+    refreshAll();
+  },err=>{clearTimeout(timer);$("status").textContent="map couldn't load ("+(err.code||"error")+")";$("status").className="status bad"});
 })();
-
-/* ---------- 04 tabs ---------- */
-document.getElementById("tabs").innerHTML=[["Overview","rows & columns"],["Explore","+ voice search"],["Compare","side by side"],["Chart","plotly"],["Predict","new"]]
-  .map(([t,s])=>`<label class="done"><span class="box">✓</span>${t}<small>${s}</small></label>`).join("");
-
-/* ---------- 05 donut ---------- */
-(function(){
-  const s=document.getElementById("donut"),tot=INV.reduce((a,i)=>a+i[4],0),sorted=[...INV].sort((a,b)=>b[4]-a[4]);
-  let a0=-Math.PI/2,out="";const R=96,r=74,cx=110,cy=110;
-  out+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" stroke="#1d222d" stroke-width="${R-r}"/>`;
-  sorted.forEach((i,k)=>{const f=i[4]/tot;if(f<=0)return;const a1=a0+f*Math.PI*2,gap=f>0.01?0.012:0;
-    const p=(a,rr)=>[cx+Math.cos(a)*rr,cy+Math.sin(a)*rr],large=(a1-a0)>Math.PI?1:0;
-    const [x1,y1]=p(a0+gap,R),[x2,y2]=p(a1-gap,R),[x3,y3]=p(a1-gap,r),[x4,y4]=p(a0+gap,r);
-    out+=`<path d="M${x1} ${y1} A${R} ${R} 0 ${large} 1 ${x2} ${y2} L${x3} ${y3} A${r} ${r} 0 ${large} 0 ${x4} ${y4}Z" fill="${PAL[k%PAL.length]}"><title>${i[1]} (${i[0]}): ${fmt(i[4])} files</title></path>`;a0=a1});
-  for(let k=0;k<60;k++){const a=k/60*Math.PI*2;out+=`<line x1="${cx+Math.cos(a)*(R+4)}" y1="${cy+Math.sin(a)*(R+4)}" x2="${cx+Math.cos(a)*(R+(k%5?6:9))}" y2="${cy+Math.sin(a)*(R+(k%5?6:9))}" stroke="#3a4252"/>`}
-  s.innerHTML=out;
-  const idx=document.getElementById("idx"),pct=document.getElementById("idxPct");let k=0;
-  function tick(){const i=sorted[k%sorted.length],n=k%sorted.length+1;
-    idx.innerHTML=`indexing <b>${i[1]}</b> · ${n}/26<br><code>psi-data/${i[0]}/</code> · ${fmt(i[4])} files`;
-    pct.textContent=n===26?"READY":`INDEXING ${Math.round(n/26*100)}%`;pct.className=n===26?"ok":"st";k++}
-  tick();if(!reduce)setInterval(tick,1600);else{k=25;tick()}
-})();
-
-/* ---------- 06 commits ---------- */
-(function(){
-  const AC={"janancy":PAL[1],"ballesterosjoshua05-crypto":PAL[2],"Claude":PAL[4]};
-  const sq=document.getElementById("sq"),msg=document.getElementById("cmsg");
-  function show(i){const c=COMMITS[i];msg.innerHTML=`<div class="who">${c[0]} · ${c[1]} · ${c[2]}</div><div class="msg">${c[3]}</div><div class="who">commit ${i+1} of 23</div>`;
-    [...sq.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i))}
-  sq.innerHTML=COMMITS.map((c,i)=>`<button style="background:${AC[c[2]]}" aria-label="Commit ${i+1}: ${c[3].replace(/"/g,"")}">${i+1}</button>`).join("");
-  [...sq.children].forEach((b,i)=>{b.onclick=()=>show(i);b.onmouseenter=()=>show(i)});
-  show(22);
-  const n={};COMMITS.forEach(c=>n[c[2]]=(n[c[2]]||0)+1);
-  document.getElementById("authors").innerHTML=Object.entries(n).map(([a,v])=>`<span><i style="background:${AC[a]}"></i>${a} ${v}</span>`).join("");
-})();
+refreshAll();renderThread();
 </script>
-</body>
-</html>

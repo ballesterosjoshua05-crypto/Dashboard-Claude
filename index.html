@@ -27,6 +27,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .top .meta{color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
 .top .meta b{color:var(--fg);font-weight:500}
 .top .status{margin-left:auto;color:var(--muted)}
+.usage{display:flex;gap:10px;align-items:center;border:1px solid var(--line2);padding:3px 9px;color:var(--muted)}
+.usage b{color:var(--fg);font-weight:500}
+.usage a{color:var(--teal);text-decoration:none}
+.usage.hit{border-color:var(--red);color:var(--red)}
+.usage.hit b{color:var(--red)}
 .grid{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;border:1px solid var(--line);padding:6px;background:#090a0e}
 .p{background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;min-width:0}
 .s8{grid-column:span 8}.s4{grid-column:span 4}
@@ -115,6 +120,7 @@ form.add input,form.add select,form.add textarea{background:var(--panel2);border
     <span>last active <b id="mLast">–</b></span>
   </div>
   <div class="status" id="status">connecting…</div>
+  <div class="usage" id="usage"><span id="usageText">Atlas chats today <b id="usageCount">0</b></span><a href="https://claude.ai/settings/usage" target="_blank" rel="noopener">your usage &amp; what's left ↗</a></div>
 </header>
 
 <main class="grid">
@@ -358,7 +364,7 @@ async function send(){
   chat.ctl=new AbortController();
   try{
     const{text,truncated}=await chat.sample(msgs,{signal:chat.ctl.signal,cache:false,tools:TOOLS,onText:({text})=>{out.innerHTML=md(text);$("thread").scrollTop=1e9}});
-    out.innerHTML=md(text);chat.history.push({role:"assistant",content:text});
+    out.innerHTML=md(text);chat.history.push({role:"assistant",content:text});bumpUsage();
     if(truncated)$("chatNote").textContent="That answer was cut short. Ask for less at a time.";
     saveThread();
   }catch(e){
@@ -367,9 +373,14 @@ async function send(){
     const copy={cancelled:"",not_granted:"Claude isn't allowed on this page. Use the artifact's Permissions menu to allow it.",sampling_disabled:"Claude isn't available for this account.",rate_limited:"Too many messages right now. Wait a minute and try again.",session_expired:"Sign in to claude.ai again, then retry.",refused:"Claude couldn't answer that one. Try asking it a different way.",empty_completion:"No answer came back. Try a simpler question.",prompt_too_large:"Too much to send at once. Clear the chat and try again."};
     $("chatNote").textContent=(e.code in copy)?copy[e.code]:"Something went wrong reaching Claude. Your message is back in the box; try again.";
     if(e.code==="not_granted"||e.code==="sampling_disabled"){$("chatState").textContent="OFF";$("chatState").className="bad"}
+    if(e.code==="rate_limited"&&e.reason==="usage_limit"){$("chatNote").textContent="You've reached your Claude usage limit for now. Check when it resets with the usage link at the top.";$("usage").classList.add("hit");$("usageText").textContent="usage limit reached"}
   }finally{chat.busy=false;$("send").disabled=false;$("stop").hidden=true}
 }
 $("send").onclick=send;$("stop").onclick=()=>chat.ctl?.abort();
+const usageKey="atlas-usage-"+new Date().toISOString().slice(0,10);
+function readUsage(){try{return Number(localStorage.getItem(usageKey))||0}catch{return 0}}
+function bumpUsage(){const n=readUsage()+1;try{localStorage.setItem(usageKey,String(n))}catch{}$("usageCount").textContent=n}
+$("usageCount").textContent=readUsage();
 $("ask").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}});
 let saving=Promise.resolve();
 function saveThread(){

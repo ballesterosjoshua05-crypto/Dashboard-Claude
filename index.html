@@ -78,6 +78,11 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .composer .btns{display:flex;flex-direction:column;gap:4px}
 #mic[aria-pressed="true"]{border-color:var(--pink);color:var(--pink)}
 #send{border-color:var(--violet);color:var(--violet)}
+.target{display:flex;gap:6px;align-items:center;color:var(--muted)}
+.target select{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line2);padding:4px 6px}
+.target.cc select{border-color:var(--pink);color:var(--pink)}
+.msg.cc{border-color:rgba(255,79,154,.45)}
+.msg.cc .who{color:var(--pink)}
 .note{color:var(--muted);font-size:11px;line-height:1.5;min-height:1em}
 
 /* 03 selected */
@@ -142,6 +147,7 @@ form.add input,form.add select,form.add textarea{background:var(--panel2);border
       <div class="chat">
         <div id="thread" aria-live="polite"></div>
         <div class="chips" id="chips"></div>
+        <label class="target" id="targetRow">talk to <select id="target" aria-label="Who your message goes to"><option value="">Atlas Claude (here)</option></select></label>
         <div class="composer">
           <textarea id="ask" placeholder="Ask anything, or ask about something on your map…" aria-label="Message to Claude"></textarea>
           <div class="btns">
@@ -322,7 +328,7 @@ function renderLists(){
   $("mapCount").textContent="★ "+items.length;$("recCount").textContent="★ "+items.length;$("fileCount").textContent="★ "+files;
 }
 function setFocus(c){state.focus=c;renderLists();Map_.redraw()}
-function refreshAll(){renderLegend();renderLists();Map_.rebuild();if(state.selected&&!all().includes(state.selected))state.selected=all().find(i=>i.key===state.selected.key)||null;renderSel()}
+function refreshAll(){renderLegend();renderLists();if(typeof renderTargets==="function")renderTargets();Map_.rebuild();if(state.selected&&!all().includes(state.selected))state.selected=all().find(i=>i.key===state.selected.key)||null;renderSel()}
 
 /* ---------- 02 chat ---------- */
 const chat={history:[],sample:null,ctl:null,busy:false};
@@ -353,6 +359,7 @@ const TOOLS=[
      await state.db.collection("nodes").add({title:String(title).slice(0,120),cluster:String(area||"Notes").slice(0,40),kind:"note",summary:String(summary||"").slice(0,400),url:"",date:new Date().toISOString().slice(0,10)});return"added"}}
 ];
 async function send(){
+  if($("target").value)return sendToSession($("target").value);
   const q=$("ask").value.trim();if(!q||chat.busy||!chat.sample)return;
   $("ask").value="";chat.busy=true;$("send").disabled=true;$("stop").hidden=false;$("chatNote").textContent="";
   if(!chat.history.length)$("thread").replaceChildren();
@@ -412,6 +419,61 @@ function applySessions(result){
   $("syncNote").textContent=`● live · ${rows.length} chats · checked ${at.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`;$("syncNote").className="ok";
   $("sync").textContent="refresh";refreshAll();
 }
+
+/* ---------- connected: send to a Claude Code chat ---------- */
+const cc={mcp:null,unwatch:null,timer:null,since:0,sessionId:null,body:null,seen:new Set()};
+const sessionIdOf=it=>{const m=/\/code\/(session_[A-Za-z0-9]+)/.exec(it.url||"");return m?m[1]:null};
+function renderTargets(){
+  const sel=$("target"),cur=sel.value,opts=[el("option",{value:"",text:"Atlas Claude (here)"})],seen=new Set();
+  all().filter(i=>i.kind==="chat").sort((a,b)=>String(b.date).localeCompare(String(a.date))).forEach(i=>{const id=sessionIdOf(i);if(!id||seen.has(id))return;seen.add(id);opts.push(el("option",{value:id,text:"Claude Code: "+i.title}))});
+  sel.replaceChildren(...opts);sel.value=seen.has(cur)?cur:"";$("targetRow").hidden=!cc.mcp||opts.length<2;onTarget();
+}
+function onTarget(){const on=!!$("target").value;$("targetRow").classList.toggle("cc",on);
+  $("ask").placeholder=on?"This goes to your Claude Code chat, like typing there…":"Ask anything, or ask about something on your map…";
+  $("send").disabled=on?!cc.mcp:!chat.sample;$("chips").hidden=on}
+$("target").addEventListener("change",onTarget);
+function textsFrom(payload,since){
+  const rows=findSessions(payload),texts=[];let done=false;
+  for(const r of rows){const t=Date.parse(r.created_at||"");if(!(t>since))continue;
+    if(r.result)done=true;
+    const content=r.assistant?.internal_anthropic_catchall?.message?.content||r.assistant?.message?.content;
+    const id=r.assistant?.uuid||r.uuid;
+    if(Array.isArray(content))for(const c of content)if(c&&c.type==="text"&&typeof c.text==="string"&&c.text.trim()&&!cc.seen.has(id+c.text.length)){cc.seen.add(id+c.text.length);texts.push(c.text)}}
+  return{texts,done};
+}
+function stopWaiting(){cc.unwatch?.();cc.unwatch=null;clearTimeout(cc.timer)}
+function startWaiting(sessionId,body){
+  stopWaiting();let got="";
+  const finish=note=>{stopWaiting();if(got){chat.history.push({role:"assistant",content:"[Claude Code] "+got});saveThread()}if(note)$("chatNote").textContent=note};
+  cc.unwatch=cc.mcp.watchTool(SERVER,"list_events",{session_id:sessionId,kinds:["assistant","result"],limit:100},ev=>{
+    if(ev.type==="error"){$("chatNote").textContent=ev.error?.code==="approval_required"?"Reading the reply needs your OK. Send again to allow it.":"Can't read the reply right now. Open the chat to see it.";return}
+    const{texts,done}=textsFrom(ev.result.payload,cc.since);
+    if(texts.length){got=(got?got+"\n\n":"")+texts.join("\n\n");body.innerHTML=md(got);$("thread").scrollTop=1e9}
+    if(done)finish(got?"":"Claude Code finished. Open the chat to see what it did.");
+  },{refetchInterval:30000});
+  cc.timer=setTimeout(()=>finish(got?"":"Still working. Open the chat to follow along."),15*60*1000);
+}
+async function sendToSession(sessionId){
+  const q=$("ask").value.trim();if(!q||chat.busy||!cc.mcp)return;
+  const label=$("target").selectedOptions[0]?.textContent.replace(/^Claude Code: /,"")||"Claude Code";
+  chat.busy=true;$("send").disabled=true;$("chatNote").textContent="";
+  if(!chat.history.length)$("thread").replaceChildren();
+  const ub=el("div",{class:"msg u"},[el("div",{class:"who",text:"you → "+label}),el("div",{text:q})]);$("thread").append(ub);
+  const ab=el("div",{class:"msg a cc"},[el("div",{class:"who",text:"claude code · "+label})]);const body=el("div",{text:"Sending…"});ab.append(body);$("thread").append(ab);$("thread").scrollTop=1e9;
+  try{
+    cc.since=Date.now()-5000;
+    await cc.mcp.callTool(SERVER,"send_message",{session_id:sessionId,message:"(Sent from my Atlas page) "+q});
+    $("ask").value="";chat.history.push({role:"user",content:"[to Claude Code: "+label+"] "+q});saveThread();
+    body.textContent="Sent. Waiting for the reply (checks every 30 s)…";
+    const link=el("a",{href:"https://claude.ai/code/"+encodeURIComponent(sessionId),target:"_blank",rel:"noopener",text:"open that chat ↗"});
+    $("chatNote").replaceChildren("Your message is in that chat now. ",link);
+    startWaiting(sessionId,body);
+  }catch(e){
+    ab.remove();ub.remove();
+    const copy={approval_required:"Sending needs your OK. Click send again and allow it.",not_in_manifest:"Sending to Claude Code is turned off for this page.",needs_reauth:"Reconnect Claude Code Remote in claude.ai Settings → Connectors.",server_not_connected:"Add Claude Code Remote in claude.ai Settings → Connectors.",tool_error:"That chat couldn't take the message. It may be archived; open it on claude.ai first.",server_unavailable:"Claude Code isn't answering. Your message may or may not have arrived; check the chat before sending again."};
+    $("chatNote").textContent=copy[e.code]||"Couldn't send it. Check the chat before trying again.";
+  }finally{chat.busy=false;$("send").disabled=false}
+}
 let unwatch=null;
 function startWatch(mcp){
   if(unwatch)return;
@@ -446,7 +508,7 @@ async function sync(mcp){
     mic.onclick=()=>{if(dict.active()){dict.stop().catch(()=>{});return}base=$("ask").value?$("ask").value.trimEnd()+" ":"";dict.start().catch(e=>{if(e&&e.code==="not_granted")mic.hidden=true})};
   }
   // sync
-  if(mcp){$("sync").onclick=()=>sync(mcp);
+  if(mcp){cc.mcp=mcp;renderTargets();$("sync").onclick=()=>sync(mcp);
     const perms=await window.claude.use("permissions").catch(()=>null);
     const st=perms?await perms.state("mcp:"+SERVER).catch(()=>"unavailable"):"prompt";
     if(st==="granted")startWatch(mcp);else{$("sync").textContent="turn on live sync";$("syncNote").textContent="new Claude Code chats appear on their own once this is on"}

@@ -1,4 +1,4 @@
-# Flame Finders Atlas
+# Atlas
 
 A one-page, terminal-style overview of the [flame-finders](https://github.com/janancy/flame-finders) project (NASA Space Apps 2026).
 

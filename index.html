@@ -393,17 +393,31 @@ function findSessions(p){
   for(const c of[p?.ccr?.data,p?.data,p?.sessions,Array.isArray(p)?p:null])if(Array.isArray(c))return c;
   return[];
 }
+const SYNC_ERR={needs_reauth:"Reconnect Claude Code Remote in claude.ai Settings → Connectors.",server_not_connected:"Add Claude Code Remote in claude.ai Settings → Connectors.",not_in_manifest:"Live sync is off for this page. Click to turn it on.",approval_required:"Live sync needs your OK. Click to allow it.",blocked_by_policy:"Your organization blocks this.",selection_required:"Choose which Claude Code Remote connector to use, then click again.",tool_error:"The connector reported a problem. It will try again.",server_unavailable:"Claude Code Remote isn't answering. It will try again."};
+function applySessions(result){
+  const rows=findSessions(result.payload);
+  state.live=rows.filter(s=>s&&typeof s.id==="string").map(s=>({key:"live:"+s.id,kind:"chat",cluster:"Claude Code",title:String(s.title||"Untitled chat"),date:String(s.updated_at||s.created_at||"").slice(0,10),url:"https://claude.ai/code/"+encodeURIComponent(s.id),summary:String(s.post_turn_summary?.recent_action||"")}));
+  const at=result.cache?.storedAt?new Date(result.cache.storedAt):new Date();
+  $("syncNote").textContent=`● live · ${rows.length} chats · checked ${at.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`;$("syncNote").className="ok";
+  $("sync").textContent="refresh";refreshAll();
+}
+let unwatch=null;
+function startWatch(mcp){
+  if(unwatch)return;
+  unwatch=mcp.watchTool(SERVER,"list_sessions",{limit:50},ev=>{
+    if(ev.type==="data")return applySessions(ev.result);
+    const c=ev.error?.code;
+    if(["needs_reauth","server_not_connected","not_in_manifest","approval_required","blocked_by_policy","selection_required","not_granted","capability_disabled"].includes(c)){state.live=[];refreshAll();unwatch?.();unwatch=null;$("sync").textContent="turn on live sync"}
+    $("syncNote").textContent=SYNC_ERR[c]||"Live sync paused. It will try again.";$("syncNote").className="warn";
+  },{cache:{staleTime:60000,gcTime:3600000},refetchInterval:120000});
+}
 async function sync(mcp){
-  $("sync").disabled=true;$("syncNote").textContent="syncing…";
+  $("sync").disabled=true;$("syncNote").textContent="syncing…";$("syncNote").className="";
   try{
-    const r=await mcp.callTool(SERVER,"list_sessions",{limit:50},{cache:{staleTime:60000,gcTime:600000}});
-    const rows=findSessions(r.payload);
-    state.live=rows.filter(s=>s&&typeof s.id==="string").map(s=>({key:"live:"+s.id,kind:"chat",cluster:"Claude Code",title:String(s.title||"Untitled chat"),date:String(s.updated_at||s.created_at||"").slice(0,10),url:"https://claude.ai/code/"+encodeURIComponent(s.id),summary:String(s.post_turn_summary?.recent_action||"")}));
-    $("syncNote").textContent=rows.length?`${rows.length} chats found`:"no chats came back";refreshAll();
-  }catch(e){
-    const copy={needs_reauth:"Reconnect Claude Code Remote in claude.ai Settings → Connectors.",server_not_connected:"Add Claude Code Remote in claude.ai Settings → Connectors.",not_in_manifest:"Sync is turned off for this page.",approval_required:"Sync needs your OK. Click again and allow it.",blocked_by_policy:"Your organization blocks this.",selection_required:"Choose which Claude Code Remote connector to use, then click again.",tool_error:"The connector reported a problem. Try again later.",server_unavailable:"Claude Code Remote isn't answering. Try again in a minute."};
-    $("syncNote").textContent=copy[e.code]||"Couldn't sync right now.";
-  }finally{$("sync").disabled=false}
+    const r=await mcp.callTool(SERVER,"list_sessions",{limit:50},{cache:{staleTime:60000,gcTime:3600000,refresh:true}});
+    applySessions(r);startWatch(mcp);
+  }catch(e){$("syncNote").textContent=SYNC_ERR[e.code]||"Couldn't sync right now.";$("syncNote").className="warn"}
+  finally{$("sync").disabled=false}
 }
 
 /* ---------- boot ---------- */
@@ -421,7 +435,11 @@ async function sync(mcp){
     mic.onclick=()=>{if(dict.active()){dict.stop().catch(()=>{});return}base=$("ask").value?$("ask").value.trimEnd()+" ":"";dict.start().catch(e=>{if(e&&e.code==="not_granted")mic.hidden=true})};
   }
   // sync
-  if(mcp)$("sync").onclick=()=>sync(mcp);else{$("sync").disabled=true;$("syncNote").textContent="works on claude.ai"}
+  if(mcp){$("sync").onclick=()=>sync(mcp);
+    const perms=await window.claude.use("permissions").catch(()=>null);
+    const st=perms?await perms.state("mcp:"+SERVER).catch(()=>"unavailable"):"prompt";
+    if(st==="granted")startWatch(mcp);else{$("sync").textContent="turn on live sync";$("syncNote").textContent="new Claude Code chats appear on their own once this is on"}
+  }else{$("sync").disabled=true;$("syncNote").textContent="works on claude.ai"}
   // data
   if(user){state.owner=await user.isOwner().catch(()=>false);try{state.uid=await user.id()}catch{}}
   $("addBtn").hidden=!(state.owner&&db);
